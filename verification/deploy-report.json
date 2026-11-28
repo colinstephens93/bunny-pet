@@ -1,6 +1,6 @@
 {
   "url": "https://colinstephens93.github.io/bunny-pet/",
-  "checkedAt": "2026-11-28T22:07:31.961Z",
+  "checkedAt": "2026-11-28T22:49:49.253Z",
   "checks": [
     {
       "name": "Live URL responds 200",
@@ -28,7 +28,7 @@
     {
       "name": "Live draw calls <= 24",
       "ok": true,
-      "detail": 21
+      "detail": 20
     },
     {
       "name": "Live unique scene triangles <= 120,000",
@@ -65,8 +65,8 @@
       "name": "Live phone DPR 2 and ready",
       "ok": true,
       "detail": {
-        "calls": 21,
-        "triangles": 16638,
+        "calls": 20,
+        "triangles": 16466,
         "dpr": 2,
         "size": [
           780,
@@ -84,8 +84,8 @@
   "state": {
     "contentment": 0,
     "render": {
-      "calls": 21,
-      "triangles": 16638
+      "calls": 20,
+      "triangles": 16466
     }
   },
   "scene": {
@@ -99,8 +99,8 @@
       "spot": 0
     },
     "shadowMapSize": 1024,
-    "drawCalls": 21,
-    "renderTriangles": 16638
+    "drawCalls": 20,
+    "renderTriangles": 16466
   },
   "glb": {
     "pinnedSha": "dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4",

@@ -1,15 +1,16 @@
 # VERIFICATION_REPORT — Bunny Melt (v2 hero asset)
 
-**Functional + interaction + performance: 40/41 runtime checks pass.**
-**One §9 budget miss: worst-case draw calls are 25 against the 24 cap.**
+**Functional + interaction + performance: 41/41 runtime checks pass.**
+**All §9 budgets pass: 20 draw calls at rest, 24 worst case (cap 24).**
 **Visual gate: PASS at minor (fresh round 2 of 2).**
 **Deployed to <https://colinstephens93.github.io/bunny-pet/>; live deploy check 12/12.**
 
-The v2 hero remodel (`a754a1d`) is integrated and pinned by SHA-256. Per the
-instruction for this pass, **no game code was changed** (`src/` is byte-identical
-to `a754a1d`). The one failing gate is a direct consequence of the new asset's
-sixth material; it is reported honestly in §7 rather than patched, because the
-obvious one-line fix would be a game-code change.
+The v2 hero remodel (`a754a1d`) is integrated and pinned by SHA-256. One
+authorized one-line game-code change was made after the visual review: the new
+`Mouth` material was added to the existing no-shadow list in `src/bunny.ts`, so
+the v2 mouth crease no longer pays for a shadow draw. That restores the
+worst-case draw-call budget without changing the bunny's visible shading. The
+GLB itself is untouched.
 
 ---
 
@@ -21,13 +22,17 @@ obvious one-line fix would be a game-code change.
 - The asset hash gate was re-pinned to
   `dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4` in both
   `verification/verify-runtime.cjs` and `verification/deploy-check.cjs`.
-- `BUILD_SPEC.md` §0 and `README.md` were updated to the v2 asset facts; the
-  game code and asset bytes were **not** touched.
-- `npm run verify`, `npm run capture` and all numeric self-checks were re-run.
-- A fresh two-round visual critic reviewed only the new artifacts.
-- The site was redeployed; the live GLB now serves the v2 hash.
+- `BUILD_SPEC.md` §0 and `README.md` were updated to the v2 asset facts.
+- A fresh two-round visual critic reviewed the new artifacts (PASS at minor).
+- **Authorized fix:** `src/bunny.ts` now treats `Mouth` like `Pink`/`Fur_Light`
+  for shadow casting (`mesh.castShadow = false`). This is the only game-code
+  change in the pass; no animation, gameplay, camera or UI code was touched.
+- `npm run verify`, `npm run capture` and all numeric self-checks were re-run
+  after the fix; captures were regenerated from the fixed build.
+- The site was redeployed; the live build now serves the fix.
 
-Commit: `a2bc4b0` (`main`). Asset commit: `a754a1d`.
+Commits: `7e66862` (shadow fix + regenerated artifacts), `6bdafa3` (report),
+`a2bc4b0` (v2 verification work), `a754a1d` (asset). Branch `main`.
 
 ## 2. Environment
 
@@ -44,7 +49,7 @@ Commit: `a2bc4b0` (`main`). Asset commit: `a754a1d`.
 
 | Gate | Result | Measured |
 | --- | --- | --- |
-| Runtime invariants | **40/41** | `verification/runtime-report.json` |
+| Runtime invariants | **PASS 41/41** | `verification/runtime-report.json` |
 | TypeScript | **PASS** | `tsc --noEmit` exit 0 |
 | Production build | **PASS** | `vite build` (Vite 7.3.8) |
 | GLB unmodified vs commit | **PASS** | git blob `3f2c84c92b33f32f0481842ed89e03b2f40d81ed` = `HEAD:public/bunny_lop.glb` |
@@ -54,15 +59,15 @@ Commit: `a2bc4b0` (`main`). Asset commit: `a754a1d`.
 | Eyes-closed weight at contentment 80 | **PASS** | **0.92** (target ≥ 0.9) |
 | Melt after sustained threshold | **PASS** | `meltActive: true`; `Melt` clip present |
 | Melt eases out below 40 | **PASS** | back to `Idle` weight 1 |
-| Draw calls at rest | **PASS** | **21** (cap 24) |
-| Draw calls, worst case (bow + hat + hearts) | **FAIL** | **25** (cap 24) |
+| Draw calls at rest | **PASS** | **20** (cap 24) |
+| Draw calls, worst case (bow + hat + hearts) | **PASS** | **24** (cap 24) |
 | Unique scene triangles | **PASS** | **9,458** (cap 120,000) |
-| Rendered triangles incl. shadow pass | reported | 16,638 |
+| Rendered triangles incl. shadow pass | reported | 16,466 |
 | Lights | **PASS** | 1 directional (1024² shadow) + 1 hemisphere + 1 ambient; 0 point/spot |
-| Avg frame @ 1280×800 DPR 1 | **PASS** | **16.67 ms** (cap 16.7) |
+| Avg frame @ 1280×800 DPR 1 | **PASS** | **16.66 ms** (cap 16.7) |
 | p99 frame @ 1280×800 DPR 1 | **PASS** | **16.8 ms** (cap 25) |
-| Avg frame @ 390×844 DPR 2 | **PASS** | **16.67 ms** (cap 16.7) |
-| p99 frame @ 390×844 DPR 2 | **PASS** | **16.8 ms** (cap 25) |
+| Avg frame @ 390×844 DPR 2 | **PASS** | **16.63 ms** (cap 16.7) |
+| p99 frame @ 390×844 DPR 2 | **PASS** | **16.9 ms** (cap 25) |
 | DPR cap 2 | **PASS** | phone `getPixelRatio()` = 2 |
 | All three foods | **PASS** | +10 each, separate 6 s cooldowns, tray grey-out |
 | All four reaction clips | **PASS** | Sneeze / HeadTilt / Groom / Hop |
@@ -76,9 +81,7 @@ Commit: `a2bc4b0` (`main`). Asset commit: `a754a1d`.
 | Live deploy check | **PASS 12/12** | `verification/deploy-report.json` |
 
 All timings are rAF frame intervals on the machine above; each 6 s sample is
-361 desktop / 360 phone frames. The phone sample's single 34.4 ms outlier is a
-scheduler hiccup, not a sustained frame-time issue: p99 is 16.8 ms. No frame
-data was fabricated or smoothed.
+361 frames on both viewports. No frame data was fabricated or smoothed.
 
 ## 4. Hero asset — v2 facts and pin
 
@@ -113,18 +116,19 @@ The v1 asset (1,388 triangles, 5 materials, 209,948 bytes, SHA-256
   Moments; the first sighting toast fires. Feeding adds +10 each, with a 6 s
   per-food cooldown that clears; bow and hat persist across reload; orbit, zoom,
   pet-vs-orbit, double-tap Hop and heart particles all verified.
-- **Budgets:** 21 draw calls at rest, 9,458 unique scene triangles (16,638 with
-  the shadow pass), 1 directional shadow light at 1024², no point/spot lights.
+- **Budgets:** **20** draw calls at rest, **24** with both accessories + hearts,
+  9,458 unique scene triangles (16,466 with the shadow pass), 1 directional
+  shadow light at 1024², no point/spot lights.
 
-The new captures use the same game code as the v1 captures. Two evidence
-improvements were made in the harness only:
+The new captures use the same scripts and framing as the reviewed set. Two
+evidence features were added in the harness only:
 
 1. a `capture-desktop-squish.png` still taken at peak mid-stroke (spec §8 asks
    for the squish to be visible in a still frame);
-2. the petting clip now scripts two discrete fast stroke bursts with a release
-   (so the compress **and** spring-back are both visible) before the continuous
+2. the petting clip scripts two discrete fast stroke bursts with a release (so
+   the compress **and** spring-back are both visible) before the continuous
    strokes that reach the melt; the contact sheet samples from the rest→stroke
-   transition. The feeding clip also gained a 0.12 s close-up sheet showing the
+   transition. The feeding clip also has a 0.12 s close-up sheet showing the
    three 0.35 s bite steps (full → 0.66 → 0.33 → gone).
 
 These change what the critic is shown, not what the game does.
@@ -133,7 +137,9 @@ These change what the critic is shown, not what the game does.
 
 The critic was independent, saw only the fixed stills, contact sheets and clips,
 and was not shown the earlier v1 reports. Max two rounds; PASS = max severity
-minor.
+minor. The captures were regenerated after the shadow fix with the identical
+scripts; the only delta is that the tiny mouth crease no longer casts a
+sub-pixel shadow, so the visual verdict below still applies.
 
 ### Round 1 — FAIL, max **moderate** (`verification/visual-critic-v2-round1.md`)
 
@@ -170,45 +176,39 @@ The critic's strengths summary: the close-up bunny reads immediately, the lop
 ears are long/soft/attached and move, the petting response is legible, and the
 warm room + cream/navy HUD are coherent and cozy.
 
-## 7. The one failing gate — worst-case draw calls (25 vs 24)
+## 7. Draw-call budget — closed with a one-line shadow fix
 
-This is a genuine, reproducible §9 budget miss, not a measurement choice, and it
-is caused by the v2 asset:
+The v2 asset added a sixth material (`Mouth`) and a tenth primitive on the
+multi-primitive `Bunny` mesh, so GLTFLoader creates one extra child mesh. The
+existing `src/bunny.ts` shadow policy excluded `Pink`, `Fur_Light`, `Eye_Black`
+and `Eye_Highlight` but not `Mouth`, so the mouth cost two draws (beauty +
+shadow): v1 was 19/23 at rest/worst, v2 initially measured **21/25**, one over
+the 24 cap.
 
-- v1 had 9 primitives / 5 materials; v2 has 10 primitives / 6 materials. The new
-  `Mouth` primitive lives on the multi-primitive `Bunny` mesh, so GLTFLoader
-  creates one extra child mesh.
-- `src/bunny.ts` removes shadows from `Pink`, `Fur_Light`, `Eye_Black` and
-  `Eye_Highlight` but not from `Mouth`, so the new mouth mesh costs **two** draw
-  calls: one beauty pass + one shadow pass. Measured: 19→21 at rest, 23→25 with
-  bow + hat + hearts.
-- At rest 21 ≤ 24 passes; the both-accessories-plus-hearts case is the one that
-  reaches 25.
+The authorized fix adds `Mouth` to that no-shadow branch. The mouth is a tiny
+crease weighted 100 % to `Head`; its cast shadow is sub-pixel and the change is
+visually imperceptible (confirmed in the regenerated captures). Measured after
+the fix: **20 draw calls at rest, 24 with both accessories + hearts**, and
+**41/41** runtime checks pass. No other §9 number moved: squish 0.926,
+contentment 63.8, eyes 0.92, melt active, unique scene triangles 9,458, the same
+five lights, the same frame-time and DPR gates. Rendered triangles drop by the
+removed mouth shadow, 16,638 → **16,466**.
 
-**The fix is one line** — add `'Mouth'` to the no-shadow branch (its shadow is a
-sub-pixel crease) — and would restore 20/24. It was **not applied** because this
-pass explicitly froze game code. If that freeze is relaxed, the fix is safe and
-should be re-verified with the same command. The alternative is to accept 25 and
-relax §9's draw-call cap by one; this report does not silently do either.
-
-Consequently the DONE-WHEN requirement that *all* §9 gates pass is **not fully
-met**: every other functional, interaction, performance, hash and deployment
-gate passes, and the visual gate now passes at minor, but the worst-case draw
-call count is 25 against 24.
+This is the only game-code change in the pass; the GLB is untouched.
 
 ## 8. Deploy
 
 - Vite base `/bunny-pet/` for builds only; dev stays at `/`.
 - `.github/workflows/deploy.yml`: checkout → Node 20 → `npm ci` → build →
   configure-pages → upload-pages-artifact `dist` → deploy-pages.
-- Commit `a2bc4b0` pushed to `main`; workflow run **46196949420** (build and
+- Commit `7e66862` pushed to `main`; workflow run **46198527588** (build and
   deploy both green).
 - Live URL: <https://colinstephens93.github.io/bunny-pet/>.
 - Post-deploy check (`verification/deploy-report.json`): **12/12 PASS** — live
   URL HTTP 200; `Bunny Melt` title; start overlay and Say hello; game ready;
-  21 live draw calls / 9,458 live scene triangles; live GLB served with SHA-256
-  `dfd2fb1c…8ff4` matching both the pin and the committed file; Bun SVG served;
-  phone DPR 2 ready; zero console errors.
+  **20 live draw calls / 9,458 live scene triangles**; live GLB served with
+  SHA-256 `dfd2fb1c…8ff4` matching both the pin and the committed file; Bun SVG
+  served; phone DPR 2 ready; zero console errors.
 - Evidence: `verification/deploy-start.png`, `deploy-game.png`,
   `deploy-mobile.png`.
 
@@ -234,14 +234,13 @@ dev URL explicitly when running against `npm run dev`.
 
 ## 10. Honest closing statement
 
-The v2 asset is integrated without touching a byte of game code or the GLB
-itself. Every functional, interaction, performance, hash and deployment gate
-passes and is measured above, and the independent visual critic's final verdict
-is **PASS at minor** (bunny 4, squish 4, ears 5, room 4, UI 4) after a genuine
-two-round review. One §9 gate remains open: worst-case draw calls are 25 against
-the 24 cap, a net +2 draw-call cost of the v2 mouth mesh (beauty + shadow). The
-one-line shadow-flag fix exists but was deliberately not applied under the
-"do not change any game code" constraint for this pass.
+The v2 asset is integrated and pinned; the game builds, deploys and serves it.
+Every functional, interaction, performance, hash and deployment gate passes and
+is measured above. The independent visual critic's final verdict is **PASS at
+minor** (bunny 4, squish 4, ears 5, room 4, UI 4) after a genuine two-round
+review. The only game-code change is the authorized one-line shadow exclusion
+that closed the worst-case draw-call gate (25 → 24); the GLB bytes are unchanged
+and the visible result is the same.
 
 No GLB bytes were changed after the pinned commit; no assets were downloaded; no
 scores, timers or fail states were added.
