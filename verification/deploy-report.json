@@ -1,0 +1,102 @@
+{
+  "url": "https://colinstephens93.github.io/bunny-pet/",
+  "checkedAt": "2026-11-28T18:27:28.233Z",
+  "checks": [
+    {
+      "name": "Live URL responds 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "Live title is Bunny Melt",
+      "ok": true,
+      "detail": "Bunny Melt"
+    },
+    {
+      "name": "Live start overlay is present",
+      "ok": true,
+      "detail": {
+        "state": "start",
+        "title": "Bunny Melt",
+        "button": "Say hello"
+      }
+    },
+    {
+      "name": "Live game reaches a rendered ready state",
+      "ok": true
+    },
+    {
+      "name": "Live draw calls <= 24",
+      "ok": true,
+      "detail": 19
+    },
+    {
+      "name": "Live unique scene triangles <= 120,000",
+      "ok": true,
+      "detail": 8962
+    },
+    {
+      "name": "Live GLB is served",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "Live GLB hash matches the committed asset",
+      "ok": true,
+      "detail": {
+        "local": "30bb7c45453b8650f4af3bfa7686594cf462a333ab01d7aadc442b5a2c9b7b82",
+        "live": "30bb7c45453b8650f4af3bfa7686594cf462a333ab01d7aadc442b5a2c9b7b82"
+      }
+    },
+    {
+      "name": "Live Bun SVG favicon is served",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "Live phone DPR 2 and ready",
+      "ok": true,
+      "detail": {
+        "calls": 19,
+        "triangles": 15850,
+        "dpr": 2,
+        "size": [
+          780,
+          1688
+        ]
+      }
+    },
+    {
+      "name": "No console or page errors on the live site",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "pass": true,
+  "state": {
+    "contentment": 0,
+    "render": {
+      "calls": 19,
+      "triangles": 15850
+    }
+  },
+  "scene": {
+    "triangles": 8962,
+    "meshes": 15,
+    "lights": {
+      "directional": 1,
+      "hemisphere": 1,
+      "ambient": 1,
+      "point": 0,
+      "spot": 0
+    },
+    "shadowMapSize": 1024,
+    "drawCalls": 19,
+    "renderTriangles": 15850
+  },
+  "glb": {
+    "localSha": "30bb7c45453b8650f4af3bfa7686594cf462a333ab01d7aadc442b5a2c9b7b82",
+    "liveSha": "30bb7c45453b8650f4af3bfa7686594cf462a333ab01d7aadc442b5a2c9b7b82"
+  },
+  "errors": []
+}

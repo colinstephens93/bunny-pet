@@ -156,11 +156,15 @@ relax §0) and re-run the same harness and critic against it.
 - Vite base `/bunny-pet/` for builds only.
 - `.github/workflows/deploy.yml`: checkout → Node 20 → `npm ci` → build →
   configure-pages → upload-pages-artifact `dist` → deploy-pages.
-- Two commits: game, then deploy setup.
+- Two commits: `72ed858` (game), `02bfebf` (deploy setup).
 - Live URL: <https://colinstephens93.github.io/bunny-pet/>.
-- Post-deploy checks: `verification/deploy-report.json` (live 200, start
-  overlay, game ready, live GLB hash equals the local asset, Bun SVG, phone
-  DPR 2, draw calls/triangles, zero console errors).
+- Workflow run `46175883492`: build 18 s, deploy 9 s, both green.
+- Post-deploy checks (`verification/deploy-report.json`): **11/11 PASS** — live
+  URL HTTP 200; `Bunny Melt` title; start overlay and Say hello; game ready;
+  19 draw calls / 8,962 scene triangles; live GLB served with SHA-256
+  `30bb7c…b82` matching the committed asset; Bun SVG served; phone DPR 2 ready;
+  zero console errors. Evidence: `verification/deploy-start.png`,
+  `deploy-game.png`, `deploy-mobile.png`.
 
 ## 7. Reproduce
 
