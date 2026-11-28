@@ -1,0 +1,94 @@
+{
+  "base": "http://localhost:5174/?verify=1",
+  "shots": [
+    {
+      "name": "desktop-start",
+      "file": "verification\\shots\\capture-desktop-start.png"
+    },
+    {
+      "name": "desktop-face",
+      "file": "verification\\shots\\capture-desktop-face.png"
+    },
+    {
+      "name": "desktop-room",
+      "file": "verification\\shots\\capture-desktop-room.png"
+    },
+    {
+      "name": "desktop-melt",
+      "file": "verification\\shots\\capture-desktop-melt.png"
+    },
+    {
+      "name": "phone-start",
+      "file": "verification\\shots\\capture-phone-start.png"
+    },
+    {
+      "name": "phone-face",
+      "file": "verification\\shots\\capture-phone-face.png"
+    },
+    {
+      "name": "phone-room",
+      "file": "verification\\shots\\capture-phone-room.png"
+    }
+  ],
+  "clips": [
+    {
+      "name": "petting-to-melt",
+      "webm": "verification\\clips\\petting-to-melt.webm",
+      "sheet": "verification\\clips\\petting-to-melt-sheet.png",
+      "frames": 16,
+      "state": {
+        "contentment": 88.8,
+        "meltActive": true,
+        "eyesClosedWeight": 0.92,
+        "squishScaleY": 0.9999,
+        "clips": [
+          {
+            "name": "Melt",
+            "weight": 1,
+            "time": 2
+          }
+        ],
+        "samples": 245
+      },
+      "durationMs": 11862
+    },
+    {
+      "name": "feeding-carrot",
+      "webm": "verification\\clips\\feeding-carrot.webm",
+      "sheet": "verification\\clips\\feeding-carrot-sheet.png",
+      "frames": 12,
+      "state": {
+        "contentment": 25.5,
+        "clips": [
+          {
+            "name": "Munch",
+            "weight": 1,
+            "time": 1.607
+          }
+        ],
+        "reaction": "Munch"
+      },
+      "durationMs": 3490
+    },
+    {
+      "name": "sneeze",
+      "webm": "verification\\clips\\sneeze.webm",
+      "sheet": "verification\\clips\\sneeze-sheet.png",
+      "frames": 12,
+      "state": {
+        "clips": [
+          {
+            "name": "Idle",
+            "weight": 1,
+            "time": 2.741
+          }
+        ],
+        "moments": {
+          "Sneeze": 1
+        }
+      },
+      "durationMs": 2926
+    }
+  ],
+  "errors": []
+}

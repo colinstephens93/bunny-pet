@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.tmp-esbuild/
+verification/.video-tmp/
+verification/critic-frames-*/
+*.tmp

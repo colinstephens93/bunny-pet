@@ -1,0 +1,793 @@
+{
+  "generatedAt": "2026-11-28T18:25:42.885Z",
+  "base": "http://localhost:5174/?verify=1",
+  "environment": {
+    "machine": "LAPTOP-AJ19TD1U",
+    "os": "Windows_NT 10.0.26200",
+    "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+    "cores": 8,
+    "ramGB": 15.7,
+    "chromium": "158.0.8127.18",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4050 Laptop GPU (0x000028A1) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "viewport": "1280x800 DPR 1",
+    "browser": "Playwright Chromium (headful)"
+  },
+  "glb": {
+    "path": "public/bunny_lop.glb",
+    "bytes": 209948,
+    "sha256": "30bb7c45453b8650f4af3bfa7686594cf462a333ab01d7aadc442b5a2c9b7b82",
+    "workingGitBlob": "9320bc52aea566d15021451b605534e1cfd1a36d",
+    "headGitBlob": "9320bc52aea566d15021451b605534e1cfd1a36d",
+    "unmodified": true
+  },
+  "checks": [
+    {
+      "name": "GLB unmodified vs committed blob",
+      "ok": true,
+      "detail": {
+        "working": "9320bc52aea566d15021451b605534e1cfd1a36d",
+        "head": "9320bc52aea566d15021451b605534e1cfd1a36d"
+      }
+    },
+    {
+      "name": "App ready in ?verify=1 mode",
+      "ok": true
+    },
+    {
+      "name": "Verify mode disables the overlay",
+      "ok": true
+    },
+    {
+      "name": "Required verification hooks exist",
+      "ok": true,
+      "detail": [
+        "getState",
+        "setContentment",
+        "playReaction",
+        "feed",
+        "petStroke",
+        "setShot",
+        "setCamera",
+        "setUI",
+        "setPaused",
+        "step",
+        "setAccessory",
+        "getStats",
+        "getSceneStats",
+        "measureFrames",
+        "getPetPath"
+      ]
+    },
+    {
+      "name": "Idle is the active base clip",
+      "ok": true
+    },
+    {
+      "name": "DPR 1 at 1280x800",
+      "ok": true,
+      "detail": {
+        "calls": 19,
+        "triangles": 15850,
+        "dpr": 1,
+        "size": [
+          1280,
+          800
+        ]
+      }
+    },
+    {
+      "name": "Draw calls <= 24 at rest",
+      "ok": true,
+      "detail": 19
+    },
+    {
+      "name": "Scene triangles <= 120,000",
+      "ok": true,
+      "detail": 8962
+    },
+    {
+      "name": "One shadow-casting directional light at 1024",
+      "ok": true,
+      "detail": {
+        "directional": 1,
+        "hemisphere": 1,
+        "ambient": 1,
+        "point": 0,
+        "spot": 0
+      }
+    },
+    {
+      "name": "Hemisphere/ambient fill present",
+      "ok": true,
+      "detail": {
+        "directional": 1,
+        "hemisphere": 1,
+        "ambient": 1,
+        "point": 0,
+        "spot": 0
+      }
+    },
+    {
+      "name": "Squish Y at mid-stroke <= 0.94",
+      "ok": true,
+      "detail": 0.926
+    },
+    {
+      "name": "Contentment after a scripted 10 s stroke >= 60",
+      "ok": true,
+      "detail": 63.8
+    },
+    {
+      "name": "Eyes-closed weight at contentment 80 >= 0.9",
+      "ok": true,
+      "detail": 0.92
+    },
+    {
+      "name": "Melt active after sustained threshold",
+      "ok": true,
+      "detail": {
+        "active": true,
+        "clips": [
+          {
+            "name": "Idle",
+            "weight": 0.417,
+            "time": 2.912
+          },
+          {
+            "name": "Melt",
+            "weight": 0.583,
+            "time": 0.583
+          }
+        ]
+      }
+    },
+    {
+      "name": "Melt eases out below 40",
+      "ok": true,
+      "detail": [
+        {
+          "name": "Idle",
+          "weight": 1,
+          "time": 1.928
+        }
+      ]
+    },
+    {
+      "name": "All four reaction clips play",
+      "ok": true,
+      "detail": [
+        {
+          "name": "Sneeze",
+          "clips": [
+            {
+              "name": "Sneeze",
+              "weight": 1,
+              "time": 0.35
+            }
+          ]
+        },
+        {
+          "name": "HeadTilt",
+          "clips": [
+            {
+              "name": "HeadTilt",
+              "weight": 1,
+              "time": 0.35
+            }
+          ]
+        },
+        {
+          "name": "Groom",
+          "clips": [
+            {
+              "name": "Groom",
+              "weight": 1,
+              "time": 0.35
+            }
+          ]
+        },
+        {
+          "name": "Hop",
+          "clips": [
+            {
+              "name": "Hop",
+              "weight": 1,
+              "time": 0.35
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reactions are recorded in Moments",
+      "ok": true,
+      "detail": {
+        "Sneeze": 1,
+        "HeadTilt": 1,
+        "Groom": 1,
+        "Hop": 1
+      }
+    },
+    {
+      "name": "First sighting toasts \"New moment: …\"",
+      "ok": true,
+      "detail": "New moment: Hop!"
+    },
+    {
+      "name": "All three foods feed",
+      "ok": true,
+      "detail": [
+        {
+          "food": "carrot",
+          "ok": true,
+          "c": 10,
+          "clips": [
+            {
+              "name": "Hop",
+              "weight": 0.444,
+              "time": 0.667
+            },
+            {
+              "name": "Munch",
+              "weight": 0.556,
+              "time": 0.1
+            }
+          ]
+        },
+        {
+          "food": "hay",
+          "ok": true,
+          "c": 20,
+          "clips": [
+            {
+              "name": "Munch",
+              "weight": 1,
+              "time": 0.233
+            }
+          ]
+        },
+        {
+          "food": "strawberry",
+          "ok": true,
+          "c": 30,
+          "clips": [
+            {
+              "name": "Munch",
+              "weight": 1,
+              "time": 0.333
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Feeding adds about +10 contentment each",
+      "ok": true,
+      "detail": [
+        10,
+        20,
+        30
+      ]
+    },
+    {
+      "name": "6 s per-food cooldown is shown",
+      "ok": true,
+      "detail": [
+        {
+          "food": "carrot",
+          "cooling": true,
+          "cd": "6s"
+        },
+        {
+          "food": "hay",
+          "cooling": true,
+          "cd": "6s"
+        },
+        {
+          "food": "strawberry",
+          "cooling": true,
+          "cd": "6s"
+        }
+      ]
+    },
+    {
+      "name": "Cooldowns clear after 6 s",
+      "ok": true,
+      "detail": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Bow and hat can both be worn",
+      "ok": true,
+      "detail": {
+        "bow": true,
+        "hat": true
+      }
+    },
+    {
+      "name": "Heart particles appear at high contentment",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "Heart particles <= 12 alive",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "Draw calls <= 24 with accessories + hearts",
+      "ok": true,
+      "detail": 23
+    },
+    {
+      "name": "Drag on the empty room orbits",
+      "ok": true,
+      "detail": {
+        "before": {
+          "target": [
+            0,
+            0.47,
+            0
+          ],
+          "radius": 1.34,
+          "theta": 0.05,
+          "phi": 1.44
+        },
+        "after": {
+          "target": [
+            0,
+            0.47,
+            0
+          ],
+          "radius": 1.34,
+          "theta": -0.5489747352286349,
+          "phi": 1.2603075794314094
+        }
+      }
+    },
+    {
+      "name": "Drag on the bunny pets and does not orbit",
+      "ok": true,
+      "detail": {
+        "theta": [
+          0.05,
+          0.05
+        ],
+        "contentment": 3.5
+      }
+    },
+    {
+      "name": "Wheel zooms within 0.7–1.8 m",
+      "ok": true,
+      "detail": {
+        "before": 1.34,
+        "after": 0.9823229903413983
+      }
+    },
+    {
+      "name": "Double-tap the bunny triggers a Hop moment",
+      "ok": true,
+      "detail": {
+        "before": 1,
+        "after": 2
+      }
+    },
+    {
+      "name": "Accessories and Moments persist in localStorage",
+      "ok": true,
+      "detail": {
+        "accessories": {
+          "bow": true,
+          "hat": true
+        },
+        "moments": {
+          "Sneeze": 1,
+          "HeadTilt": 2,
+          "Groom": 1,
+          "Hop": 2
+        }
+      }
+    },
+    {
+      "name": "Avg frame <= 16.7 ms at 1280x800 DPR1",
+      "ok": true,
+      "detail": {
+        "avg": 16.64,
+        "p95": 16.8,
+        "p99": 17,
+        "max": 17.2,
+        "frames": 361
+      }
+    },
+    {
+      "name": "p99 frame <= 25 ms at 1280x800 DPR1",
+      "ok": true,
+      "detail": 17
+    },
+    {
+      "name": "Phone DPR is capped at 2",
+      "ok": true,
+      "detail": {
+        "calls": 19,
+        "triangles": 15850,
+        "dpr": 2,
+        "size": [
+          780,
+          1688
+        ]
+      }
+    },
+    {
+      "name": "Phone start framing pulls back (>=1.7 m)",
+      "ok": true,
+      "detail": {
+        "target": [
+          0,
+          0.44,
+          0
+        ],
+        "radius": 1.8,
+        "theta": 0.05,
+        "phi": 1.4
+      }
+    },
+    {
+      "name": "Phone menu target >= 44 px",
+      "ok": true,
+      "detail": {
+        "w": 56,
+        "h": 56,
+        "x": 320,
+        "y": 774
+      }
+    },
+    {
+      "name": "Phone draw calls <= 24",
+      "ok": true,
+      "detail": 19
+    },
+    {
+      "name": "Avg frame <= 16.7 ms at 390x844 DPR2",
+      "ok": true,
+      "detail": {
+        "avg": 16.63,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.9,
+        "frames": 361
+      }
+    },
+    {
+      "name": "p99 frame <= 25 ms at 390x844 DPR2",
+      "ok": true,
+      "detail": 16.8
+    },
+    {
+      "name": "No console or page errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "measurements": {
+    "glb": {
+      "path": "public/bunny_lop.glb",
+      "bytes": 209948,
+      "sha256": "30bb7c45453b8650f4af3bfa7686594cf462a333ab01d7aadc442b5a2c9b7b82",
+      "workingGitBlob": "9320bc52aea566d15021451b605534e1cfd1a36d",
+      "headGitBlob": "9320bc52aea566d15021451b605534e1cfd1a36d",
+      "unmodified": true
+    },
+    "environment": {
+      "machine": "LAPTOP-AJ19TD1U",
+      "os": "Windows_NT 10.0.26200",
+      "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+      "cores": 8,
+      "ramGB": 15.7,
+      "chromium": "158.0.8127.18",
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4050 Laptop GPU (0x000028A1) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "viewport": "1280x800 DPR 1",
+      "browser": "Playwright Chromium (headful)"
+    },
+    "initial": {
+      "stats": {
+        "calls": 19,
+        "triangles": 15850,
+        "dpr": 1,
+        "size": [
+          1280,
+          800
+        ]
+      },
+      "sceneStats": {
+        "triangles": 8962,
+        "meshes": 15,
+        "lights": {
+          "directional": 1,
+          "hemisphere": 1,
+          "ambient": 1,
+          "point": 0,
+          "spot": 0
+        },
+        "shadowMapSize": 1024,
+        "drawCalls": 19,
+        "renderTriangles": 15850
+      },
+      "camera": {
+        "target": [
+          0,
+          0.47,
+          0
+        ],
+        "radius": 1.34,
+        "theta": 0.05,
+        "phi": 1.44
+      },
+      "clips": [
+        {
+          "name": "Idle",
+          "weight": 1,
+          "time": 0.978
+        }
+      ]
+    },
+    "squishMidStroke": 0.926,
+    "contentmentAfter10s": 63.8,
+    "eyesClosedAt80": 0.92,
+    "melt": {
+      "active": true,
+      "clips": [
+        {
+          "name": "Idle",
+          "weight": 0.417,
+          "time": 2.912
+        },
+        {
+          "name": "Melt",
+          "weight": 0.583,
+          "time": 0.583
+        }
+      ]
+    },
+    "reactions": {
+      "reactionStates": [
+        {
+          "name": "Sneeze",
+          "clips": [
+            {
+              "name": "Sneeze",
+              "weight": 1,
+              "time": 0.35
+            }
+          ],
+          "moments": {
+            "Sneeze": 1
+          }
+        },
+        {
+          "name": "HeadTilt",
+          "clips": [
+            {
+              "name": "HeadTilt",
+              "weight": 1,
+              "time": 0.35
+            }
+          ],
+          "moments": {
+            "Sneeze": 1,
+            "HeadTilt": 1
+          }
+        },
+        {
+          "name": "Groom",
+          "clips": [
+            {
+              "name": "Groom",
+              "weight": 1,
+              "time": 0.35
+            }
+          ],
+          "moments": {
+            "Sneeze": 1,
+            "HeadTilt": 1,
+            "Groom": 1
+          }
+        },
+        {
+          "name": "Hop",
+          "clips": [
+            {
+              "name": "Hop",
+              "weight": 1,
+              "time": 0.35
+            }
+          ],
+          "moments": {
+            "Sneeze": 1,
+            "HeadTilt": 1,
+            "Groom": 1,
+            "Hop": 1
+          }
+        }
+      ],
+      "moments": {
+        "Sneeze": 1,
+        "HeadTilt": 1,
+        "Groom": 1,
+        "Hop": 1
+      }
+    },
+    "feeding": {
+      "foodResults": [
+        {
+          "food": "carrot",
+          "ok": true,
+          "c": 10,
+          "clips": [
+            {
+              "name": "Hop",
+              "weight": 0.444,
+              "time": 0.667
+            },
+            {
+              "name": "Munch",
+              "weight": 0.556,
+              "time": 0.1
+            }
+          ]
+        },
+        {
+          "food": "hay",
+          "ok": true,
+          "c": 20,
+          "clips": [
+            {
+              "name": "Munch",
+              "weight": 1,
+              "time": 0.233
+            }
+          ]
+        },
+        {
+          "food": "strawberry",
+          "ok": true,
+          "c": 30,
+          "clips": [
+            {
+              "name": "Munch",
+              "weight": 1,
+              "time": 0.333
+            }
+          ]
+        }
+      ],
+      "cooling": [
+        {
+          "food": "carrot",
+          "cooling": true,
+          "cd": "6s"
+        },
+        {
+          "food": "hay",
+          "cooling": true,
+          "cd": "6s"
+        },
+        {
+          "food": "strawberry",
+          "cooling": true,
+          "cd": "6s"
+        }
+      ]
+    },
+    "dress": {
+      "bow": true,
+      "hat": true
+    },
+    "hearts": {
+      "alive": 2,
+      "calls": 23
+    },
+    "persistence": {
+      "dress": "{\"bow\":true,\"hat\":true}",
+      "moments": "{\"Sneeze\":1,\"HeadTilt\":2,\"Groom\":1,\"Hop\":2}",
+      "accessories": {
+        "bow": true,
+        "hat": true
+      }
+    },
+    "fps": {
+      "desktop": {
+        "avg": 16.64,
+        "p95": 16.8,
+        "p99": 17,
+        "max": 17.2,
+        "frames": 361
+      },
+      "phone": {
+        "avg": 16.63,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.9,
+        "frames": 361
+      }
+    },
+    "mobile": {
+      "state": {
+        "ready": true,
+        "started": true,
+        "paused": false,
+        "time": 0.934,
+        "contentment": 0,
+        "meltActive": false,
+        "meltCharge": 0,
+        "eyesClosedWeight": 0,
+        "earDroop": 0,
+        "squishScaleY": 1,
+        "squishScaleX": 1,
+        "clips": [
+          {
+            "name": "Idle",
+            "weight": 1,
+            "time": 0.934
+          }
+        ],
+        "reaction": null,
+        "region": "none",
+        "petting": false,
+        "moments": {},
+        "accessories": {
+          "bow": false,
+          "hat": false
+        },
+        "heartsAlive": 0,
+        "camera": {
+          "target": [
+            0,
+            0.44,
+            0
+          ],
+          "radius": 1.8,
+          "theta": 0.05,
+          "phi": 1.4
+        },
+        "render": {
+          "calls": 19,
+          "triangles": 15850
+        }
+      },
+      "stats": {
+        "calls": 19,
+        "triangles": 15850,
+        "dpr": 2,
+        "size": [
+          780,
+          1688
+        ]
+      },
+      "scene": {
+        "triangles": 8962,
+        "meshes": 15,
+        "lights": {
+          "directional": 1,
+          "hemisphere": 1,
+          "ambient": 1,
+          "point": 0,
+          "spot": 0
+        },
+        "shadowMapSize": 1024,
+        "drawCalls": 19,
+        "renderTriangles": 15850
+      },
+      "menu": {
+        "w": 56,
+        "h": 56,
+        "x": 320,
+        "y": 774
+      },
+      "overlay": "none"
+    }
+  },
+  "pass": true
+}
