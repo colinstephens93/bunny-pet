@@ -1,9 +1,13 @@
 {
-  "base": "http://localhost:5174/?verify=1",
+  "base": "http://127.0.0.1:5199/?verify=1",
   "shots": [
     {
       "name": "desktop-start",
       "file": "verification\\shots\\capture-desktop-start.png"
+    },
+    {
+      "name": "desktop-squish",
+      "file": "verification\\shots\\capture-desktop-squish.png"
     },
     {
       "name": "desktop-face",
@@ -37,7 +41,7 @@
       "sheet": "verification\\clips\\petting-to-melt-sheet.png",
       "frames": 16,
       "state": {
-        "contentment": 88.8,
+        "contentment": 81.9,
         "meltActive": true,
         "eyesClosedWeight": 0.92,
         "squishScaleY": 0.9999,
@@ -45,12 +49,12 @@
           {
             "name": "Melt",
             "weight": 1,
-            "time": 2
+            "time": 1.858
           }
         ],
-        "samples": 245
+        "samples": 231
       },
-      "durationMs": 11862
+      "durationMs": 15081
     },
     {
       "name": "feeding-carrot",
@@ -58,17 +62,18 @@
       "sheet": "verification\\clips\\feeding-carrot-sheet.png",
       "frames": 12,
       "state": {
-        "contentment": 25.5,
+        "contentment": 25.4,
         "clips": [
           {
             "name": "Munch",
             "weight": 1,
-            "time": 1.607
+            "time": 1.611
           }
         ],
         "reaction": "Munch"
       },
-      "durationMs": 3490
+      "durationMs": 3412,
+      "bitesSheet": "verification\\clips\\feeding-carrot-bites-sheet.png"
     },
     {
       "name": "sneeze",
@@ -80,14 +85,14 @@
           {
             "name": "Idle",
             "weight": 1,
-            "time": 2.741
+            "time": 2.792
           }
         ],
         "moments": {
           "Sneeze": 1
         }
       },
-      "durationMs": 2926
+      "durationMs": 2927
     }
   ],
   "errors": []

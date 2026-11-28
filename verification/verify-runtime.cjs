@@ -27,6 +27,12 @@ const OUT = path.join(REPO, 'verification');
 const SHOTS = path.join(OUT, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
+// The hero asset is pinned by content hash. a754a1d replaced the v1 model with
+// the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
+// mouth; same bones and clip names, 1,884 triangles). That commit supersedes
+// BUILD_SPEC §0's freeze for this asset only; the pin moves with it.
+const PINNED_GLB_SHA256 = 'dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4';
+
 const checks = [];
 const measurements = {};
 function check(name, ok, detail) {
@@ -92,6 +98,10 @@ function strokePath(page, count = 600, kind = 'head') {
   check('GLB unmodified vs committed blob', glb.unmodified, {
     working: glb.workingGitBlob,
     head: glb.headGitBlob,
+  });
+  check('GLB SHA-256 matches the pinned v2 asset', glb.sha256 === PINNED_GLB_SHA256, {
+    expected: PINNED_GLB_SHA256,
+    actual: glb.sha256,
   });
 
   const browser = await chromium.launch({

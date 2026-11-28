@@ -17,6 +17,8 @@ const chromium = loadChromium();
 const REPO = path.resolve(__dirname, '..');
 const LIVE = process.argv[2] || 'https://colinstephens93.github.io/bunny-pet/';
 const OUT = path.join(REPO, 'verification');
+// v2 hero asset (commit a754a1d) — pin moved per the owner-approved remodel.
+const PINNED_GLB_SHA256 = 'dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4';
 const checks = [];
 function check(name, ok, detail) {
   checks.push({ name, ok, detail });
@@ -68,6 +70,10 @@ function check(name, ok, detail) {
   const glbBytes = await glbResponse.body();
   const liveSha = crypto.createHash('sha256').update(glbBytes).digest('hex');
   check('Live GLB is served', glbResponse.status() === 200, glbResponse.status());
+  check('Local GLB matches the pinned v2 asset', localSha === PINNED_GLB_SHA256, {
+    expected: PINNED_GLB_SHA256,
+    actual: localSha,
+  });
   check('Live GLB hash matches the committed asset', liveSha === localSha, { local: localSha, live: liveSha });
 
   const iconResponse = await page.request.get(`${LIVE}bun.svg`);
@@ -101,7 +107,7 @@ function check(name, ok, detail) {
     pass: checks.every((c) => c.ok),
     state: { contentment: state.contentment, render: state.render },
     scene,
-    glb: { localSha, liveSha },
+    glb: { pinnedSha: PINNED_GLB_SHA256, localSha, liveSha },
     errors,
   };
   fs.writeFileSync(path.join(OUT, 'deploy-report.json'), JSON.stringify(report, null, 2));

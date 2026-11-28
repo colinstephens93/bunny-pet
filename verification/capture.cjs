@@ -70,7 +70,7 @@ fs.writeFileSync(
   'utf8',
 );
 
-function extractFrames(webm, times, dir) {
+function extractFrames(webm, times, dir, vf = 'scale=480:-1') {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const files = [];
@@ -79,7 +79,7 @@ function extractFrames(webm, times, dir) {
     try {
       execFileSync(
         FFMPEG,
-        ['-y', '-ss', String(times[i]), '-i', webm, '-frames:v', '1', '-vf', 'scale=480:-1', '-update', '1', file],
+        ['-y', '-ss', String(times[i]), '-i', webm, '-frames:v', '1', '-vf', vf, '-update', '1', file],
         { stdio: 'ignore' },
       );
       if (fs.existsSync(file) && fs.statSync(file).size > 1000) files.push(file);
@@ -154,7 +154,7 @@ async function recordClip(browser, name, durationMs, body) {
   const frameDir = path.join(VIDEO_DIR, `${name}-frames`);
   const times =
     name === 'petting-to-melt'
-      ? Array.from({ length: 16 }, (_, i) => 2.2 + i * 0.6)
+      ? [2.0, 2.6, 3.2, 3.8, 4.4, 5.0, 5.6, 6.4, 7.4, 8.4, 9.4, 10.4, 11.4, 12.4, 13.4, 15.4]
       : name === 'feeding-carrot'
         ? Array.from({ length: 12 }, (_, i) => 1.4 + i * 0.4)
         : Array.from({ length: 12 }, (_, i) => 1.4 + i * 0.3);
@@ -171,6 +171,25 @@ async function recordClip(browser, name, durationMs, body) {
     durationMs: elapsed,
   });
   console.log('clip', name, `frames=${frames.length}`, JSON.stringify(state));
+
+  // The carrot is eaten in three discrete 0.35 s bites; a fine-grained close-up
+  // of that second makes the bites readable instead of an apparent pop-out.
+  if (name === 'feeding-carrot') {
+    const biteTimes = Array.from({ length: 12 }, (_, i) => 3.55 + i * 0.12);
+    const biteFrames = extractFrames(
+      target,
+      biteTimes,
+      path.join(VIDEO_DIR, `${name}-bites`),
+      'crop=520:400:380:190,scale=480:-1',
+    );
+    const biteSheet = path.join(CLIPS, `${name}-bites-sheet.png`);
+    if (makeSheet(biteFrames, biteTimes, biteSheet, 4)) {
+      summary.clips[summary.clips.length - 1].bitesSheet = path.relative(REPO, biteSheet);
+      console.log('clip', name, `bite frames=${biteFrames.length}`);
+    } else {
+      summary.errors.push(`${name}: could not build bite close-up sheet`);
+    }
+  }
 }
 
 (async () => {
@@ -207,6 +226,34 @@ async function recordClip(browser, name, durationMs, body) {
   });
   await setView(page, 'start', true);
   await shot(page, 'desktop-start');
+  // Spec §8: the squish must be visible in a still frame at mid-stroke.
+  await page.evaluate(() => {
+    window.__melt.setShot('start');
+    window.__melt.setUI(true);
+    window.__melt.setContentment(0);
+    const path = window.__melt.getPetPath('head');
+    const points = [];
+    for (let i = 0; i < 300; i++) {
+      const u = (i / 299) * (path.length - 1);
+      const i0 = Math.floor(u);
+      const i1 = Math.min(path.length - 1, i0 + 1);
+      const f = u - i0;
+      points.push([
+        path[i0][0] + (path[i1][0] - path[i0][0]) * f,
+        path[i0][1] + (path[i1][1] - path[i0][1]) * f,
+        path[i0][2] + (path[i1][2] - path[i0][2]) * f,
+      ]);
+    }
+    window.__melt.petStroke(points);
+    window.__melt.setPaused(true);
+  });
+  await page.waitForTimeout(120);
+  await shot(page, 'desktop-squish');
+  await page.evaluate(() => {
+    window.__melt.setPaused(false);
+    window.__melt.setContentment(0);
+  });
+  await page.waitForTimeout(450);
   await setView(page, 'face', true);
   await shot(page, 'desktop-face');
   await setView(page, 'room', true);
@@ -247,22 +294,39 @@ async function recordClip(browser, name, durationMs, body) {
   await phone.close();
 
   // ---------- interaction clips ----------
-  await recordClip(browser, 'petting-to-melt', 12000, async (clipPage) => {
+  // Petting is scripted as two discrete stroke bursts (so the compress and the
+  // spring-back both read), then continuous strokes through the melt. Fast,
+  // low-turn sweeps are what raise the squish target; slow scribbles do not.
+  await recordClip(browser, 'petting-to-melt', 17500, async (clipPage) => {
     await clipPage.evaluate(() => {
       window.__melt.setShot('start');
       window.__melt.setUI(true);
-      window.__melt.setContentment(50);
+      window.__melt.setContentment(40);
     });
-    await clipPage.waitForTimeout(500);
-    await clipPage.mouse.move(612, 372);
-    await clipPage.mouse.down();
+    await clipPage.waitForTimeout(600);
+    const strokeBurst = async (ms) => {
+      const t0 = Date.now();
+      await clipPage.mouse.move(580, 392);
+      await clipPage.mouse.down();
+      while (Date.now() - t0 < ms) {
+        const t = (Date.now() - t0) / 1000;
+        await clipPage.mouse.move(640 + Math.sin(t * 11.5) * 95, 392 + Math.cos(t * 7.3) * 26);
+        await clipPage.waitForTimeout(16);
+      }
+      await clipPage.mouse.up();
+    };
+    await strokeBurst(900);
+    await clipPage.waitForTimeout(650);
+    await strokeBurst(900);
+    await clipPage.waitForTimeout(650);
+
     const start = Date.now();
     let i = 0;
+    await clipPage.mouse.move(620, 392);
+    await clipPage.mouse.down();
     while (Date.now() - start < 9500) {
       const t = (Date.now() - start) / 1000;
-      const x = 625 + Math.sin(t * 3.4) * 72;
-      const y = 392 + Math.cos(t * 2.1) * 42;
-      await clipPage.mouse.move(x, y);
+      await clipPage.mouse.move(640 + Math.sin(t * 11.5) * 95, 392 + Math.cos(t * 7.3) * 26);
       await clipPage.waitForTimeout(16);
       i++;
     }

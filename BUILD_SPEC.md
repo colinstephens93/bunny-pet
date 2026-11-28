@@ -10,11 +10,18 @@ This is a NEW project. The Bunny Forest garden (repo `bunny-forest`) is
 finished and live; do not modify it. Reuse its proven patterns where
 this spec says so (start overlay, verification harness, Pages deploy).
 
-## 0. The star (already built — do not remodel)
+## 0. The star (built — v2 approved, do not remodel)
 
-`public/bunny_lop.glb` is committed in this repo. Verified facts:
-- 1,388 triangles, 21 joints, 5 materials (Fur_Cream, Fur_Light, Pink,
-  Eye_Black, Eye_Highlight), ~210 KB. No textures.
+`public/bunny_lop.glb` is committed in this repo. The owner-approved v2
+remodel (commit `a754a1d`, 2026-11-28) replaced the original v1 model; v2
+is now the frozen hero asset for this project. Verified facts:
+- 1,884 triangles, 21 joints, 6 materials (Fur_Cream, Fur_Light, Pink,
+  Mouth, Eye_Black, Eye_Highlight), 231,012 bytes. No textures.
+- v2 changed the ears, muzzle and mouth: longer draped lop ears, a rounded
+  muzzle, and an attached mouth crease. Bones and clip names are unchanged
+  from v1.
+- SHA-256 `dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4`,
+  pinned by the verification harness.
 - Bones include: Root, Spine, Chest, Neck, Head, Jaw, Tail, 4 legs
   (upper+lower), and per-ear 3-bone chains: Ear_L/Ear_Mid_L/Ear_Tip_L
   and Ear_R/Ear_Mid_R/Ear_Tip_R.
