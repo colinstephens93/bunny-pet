@@ -81,10 +81,9 @@ The full measured gate table and the independent visual critic reports are in
 
 ## At a glance
 
-- 60 fps target; DPR cap 2; 21 draw calls at rest, 9,458 unique scene triangles
-  (16,638 rendered including the shadow pass), 1,884-triangle hero asset. The
-  v2 asset's extra mouth mesh puts the both-accessories-plus-hearts case at 25
-  draw calls — 1 over the 24 budget; see `VERIFICATION_REPORT.md` §7.
+- 60 fps target; DPR cap 2; 20 draw calls at rest (24 max with both accessories
+  and hearts), 9,458 unique scene triangles (16,466 rendered including the
+  shadow pass), 1,884-triangle hero asset.
 - One directional light with a 1024² shadow map, plus hemisphere and ambient
   fill; a soft procedural window pool and wall glow.
 - Contentment rises at up to 6.4/s while stroking (scaled by smoothness), decays

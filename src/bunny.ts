@@ -127,9 +127,10 @@ export class BunnyRig {
       } else if (name === 'Eye_Highlight') {
         highlightMeshes.push(mesh);
         mesh.castShadow = false;
-      } else if (name === 'Pink' || name === 'Fur_Light') {
-        // The pink ear inners, nose and belly do not need to cast; this keeps
-        // the shadow pass (and the total draw-call budget) small.
+      } else if (name === 'Pink' || name === 'Fur_Light' || name === 'Mouth') {
+        // The pink ear inners, nose and belly plus the tiny mouth crease do not
+        // need to cast; this keeps the shadow pass (and the total draw-call
+        // budget) small.
         mesh.castShadow = false;
       } else {
         mesh.castShadow = true;
