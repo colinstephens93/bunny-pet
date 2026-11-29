@@ -1,6 +1,6 @@
 {
   "url": "https://colinstephens93.github.io/bunny-pet/",
-  "checkedAt": "2026-11-29T18:56:18.942Z",
+  "checkedAt": "2026-11-29T20:28:40.851Z",
   "checks": [
     {
       "name": "Live URL responds 200",
@@ -33,7 +33,7 @@
     {
       "name": "Live unique scene triangles <= 120,000",
       "ok": true,
-      "detail": 79062
+      "detail": 80422
     },
     {
       "name": "Live GLB is served",
@@ -44,16 +44,16 @@
       "name": "Local GLB matches the pinned v2 asset",
       "ok": true,
       "detail": {
-        "expected": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
-        "actual": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5"
+        "expected": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893",
+        "actual": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893"
       }
     },
     {
       "name": "Live GLB hash matches the committed asset",
       "ok": true,
       "detail": {
-        "local": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
-        "live": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5"
+        "local": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893",
+        "live": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893"
       }
     },
     {
@@ -66,7 +66,7 @@
       "ok": true,
       "detail": {
         "calls": 18,
-        "triangles": 59222,
+        "triangles": 64374,
         "dpr": 2,
         "size": [
           780,
@@ -85,11 +85,11 @@
     "contentment": 0,
     "render": {
       "calls": 18,
-      "triangles": 69622
+      "triangles": 74774
     }
   },
   "scene": {
-    "triangles": 79062,
+    "triangles": 80422,
     "meshes": 12,
     "lights": {
       "directional": 1,
@@ -100,12 +100,12 @@
     },
     "shadowMapSize": 1024,
     "drawCalls": 18,
-    "renderTriangles": 69622
+    "renderTriangles": 74774
   },
   "glb": {
-    "pinnedSha": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
-    "localSha": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
-    "liveSha": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5"
+    "pinnedSha": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893",
+    "localSha": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893",
+    "liveSha": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893"
   },
   "errors": []
 }

@@ -49,7 +49,7 @@
       "sheet": "verification\\clips\\petting-to-melt-sheet.png",
       "frames": 16,
       "state": {
-        "contentment": 81,
+        "contentment": 80.6,
         "meltActive": true,
         "eyesClosedWeight": 0.92,
         "squishScaleY": 0.9999,
@@ -57,12 +57,12 @@
           {
             "name": "Melt",
             "weight": 1,
-            "time": 1.616
+            "time": 1.57
           }
         ],
-        "samples": 164
+        "samples": 160
       },
-      "durationMs": 15162
+      "durationMs": 15130
     },
     {
       "name": "feeding-carrot",
@@ -70,17 +70,17 @@
       "sheet": "verification\\clips\\feeding-carrot-sheet.png",
       "frames": 12,
       "state": {
-        "contentment": 25.5,
+        "contentment": 25.4,
         "clips": [
           {
             "name": "Munch",
             "weight": 1,
-            "time": 1.606
+            "time": 1.605
           }
         ],
         "reaction": "Munch"
       },
-      "durationMs": 3876,
+      "durationMs": 3847,
       "bitesSheet": "verification\\clips\\feeding-carrot-bites-sheet.png"
     },
     {
@@ -93,14 +93,14 @@
           {
             "name": "Idle",
             "weight": 1,
-            "time": 2.498
+            "time": 2.481
           }
         ],
         "moments": {
           "Sneeze": 1
         }
       },
-      "durationMs": 3216
+      "durationMs": 3110
     }
   ],
   "errors": []

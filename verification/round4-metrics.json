@@ -1,0 +1,127 @@
+{
+  "round": 4,
+  "date": "2026-11-29",
+  "asset": {
+    "glb_bytes": 2468064,
+    "glb_sha256": "c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893",
+    "triangles": 72848,
+    "body_tris": 5200,
+    "shell_tris": 62400,
+    "eye_tris": 3840,
+    "lid_tris": 1408,
+    "bunny_draws": 6,
+    "meshes": 6,
+    "materials": [
+      "Eye_Black",
+      "Fur_Coat",
+      "Fur_Shell",
+      "Lid_Fur"
+    ],
+    "bones": 21,
+    "clips": 10,
+    "clips_list": [
+      "EyesClosed",
+      "Groom",
+      "HeadTilt",
+      "Hop",
+      "Idle",
+      "IdleBlink_Eye_L",
+      "IdleBlink_Eye_R",
+      "Melt",
+      "Munch",
+      "Sneeze"
+    ],
+    "eye_nodes": [
+      "Eye_L",
+      "Eye_Lid_L",
+      "Eye_Lid_R",
+      "Eye_R"
+    ]
+  },
+  "scene": {
+    "draws_at_rest": 18,
+    "draws_with_accessories_hearts": 22,
+    "unique_triangles": 80422,
+    "render_triangles": 74774,
+    "shadow_map": 1024
+  },
+  "harness": {
+    "passed": 55,
+    "total": 55,
+    "console_errors": 0
+  },
+  "fringe": {
+    "desktop_p95": 5,
+    "phone_p95": 5,
+    "desktop_bbox": {
+      "x": 154,
+      "y": 49,
+      "w": 1002,
+      "h": 751
+    },
+    "phone_bbox": {
+      "x": 0,
+      "y": 297,
+      "w": 780,
+      "h": 1270
+    },
+    "runtime_desktop_p95": 6
+  },
+  "eyes": {
+    "silhouette_width": 1001,
+    "left": {
+      "bbox": [
+        431,
+        272,
+        462,
+        347
+      ],
+      "w": 32,
+      "h": 76,
+      "width_pct": 3.2
+    },
+    "right": {
+      "bbox": [
+        793,
+        273,
+        824,
+        338
+      ],
+      "w": 32,
+      "h": 66,
+      "width_pct": 3.2
+    },
+    "note": "left dark bbox includes the shadowed lid band; the right bead is 32x66."
+  },
+  "muzzle": {
+    "nose_meshes": 0,
+    "mouth_meshes": 0,
+    "materials": [
+      "Fur_Coat",
+      "Fur_Shell",
+      "Eye_Black",
+      "Lid_Fur"
+    ],
+    "y_philtrum": "bind-pose shader, 0.0044 m sigma",
+    "mouth_line_sigma_m": 0.0017
+  },
+  "flare": {
+    "eye_line_half_x_m": 0.246,
+    "cheek_line_half_x_m": 0.26,
+    "flare_pct": 5.69,
+    "ring_305_half_x_m": 0.259
+  },
+  "blink": {
+    "eyes_closed_weight_at_80": 0.92,
+    "eye_scale_note": "runtime scales Eye_L/Eye_R node Y; EyesClosed + IdleBlink clips remain in the GLB (10 clips)."
+  },
+  "capture": {
+    "shots": 10,
+    "clips": 3,
+    "errors": []
+  },
+  "deploy": {
+    "passed": 12,
+    "total": 12
+  }
+}

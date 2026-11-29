@@ -21,32 +21,42 @@ size, cheek/muzzle volume and the `Fur_Coat` soft-Y shader) without changing
 topology, bones, clips or budgets. The v2 file is recoverable from git history
 at `a754a1d:public/bunny_lop.glb`.
 Verified facts:
-- **71,488 triangles**: 5,200-triangle body cage + 62,400-triangle merged
-  shell stack (12 × 5,200) + two 1,920-triangle eyes + a 24-triangle nose
-  leather + a 24-triangle inner-mouth slot. **21 joints**, **5 materials**
-  (`Fur_Coat`, `Fur_Shell`, `Eye_Black`, `Nose_Leather`, `Mouth_Inner`),
-  2,423,272 bytes, 4 embedded WebP textures (1024² albedo, 1024² normal,
+- **72,848 triangles**: 5,200-triangle body cage + 62,400-triangle merged
+  shell stack (12 × 5,200) + two 1,920-triangle eyes + two 704-triangle
+  fur-overhang eye-lid hoods. **21 joints**, **4 materials**
+  (`Fur_Coat`, `Fur_Shell`, `Eye_Black`, `Lid_Fur`),
+  2,468,064 bytes, 4 embedded WebP textures (1024² albedo, 1024² normal,
   512² roughness, 512² shell tint/alpha).
 - Stage 2 is the sculpt + baked-fur-map + re-skin + shell pass from
   `ASSET_RESEARCH.md` §6.1–6.8: 12 displaced copies of the skinned body are
   joined inner→outer into **one** blended primitive, with the layer coordinate
   in **`TEXCOORD_1`** (`uv1.x = layer/11`). The base body stays opaque; the
-  bunny is **6 draws** (body, shell, 2 eyes, nose, mouth).
+  bunny is **6 draws** (body, shell, 2 eyes, 2 lid hoods).
 - The correction to the Stage 1 record: the asset was always **9,100
   triangles** (5,200 + 2×1,920 + 2×30). The 10,924 figure in the Stage 1
   report was an arithmetic error, not a different build, and is corrected
   wherever it appeared.
-- SHA-256 `2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5`,
+- SHA-256 `c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893`,
   pinned by the verification harness. Meshopt-compressed
   (`EXT_meshopt_compression`), decoded by Three's bundled `MeshoptDecoder`.
-- 2026-11-29 fix round: the pale muzzle artefact is gone and the eyes measure
-  3.11–3.21 % of bunny width (reference 2.8–3.2 %); the muzzle pad/cheek volume
-  is in the mesh but does not read as form at 1:1 and the eyes still lack a
-  lid/fur overhang, so the round-3 critic verdict is FAIL at major on the
-  overall "reads rabbit" goal. Details: `VERIFICATION_REPORT.md` §6.
+- 2026-11-29 fix round: the pale muzzle artefact is gone and the eyes measured
+  3.1–3.2 % of bunny width; the round-3 critic still failed the "reads rabbit"
+  goal on the black button nose/mouth, the missing eye lid/overhang and the
+  illegible pad/cheek boundary.
+- 2026-11-29 **round 4** (final authorised round): the nose and mouth meshes are
+  replaced by a fur-coloured two-lobed muzzle pad drawn into the head sculpt,
+  with a bind-pose Y philtrum + thin mouth line in the `Fur_Coat` fragment
+  shader; each eye gains a fur-overhang lid hood (2 × 704 tris, one draw each)
+  with a feathered alpha edge; the lower face is flared to ~5.7 % wider than
+  the eye line. Runtime harness 55/55, fringe p95 5–6 px desktop / 5 px phone,
+  deploys 12/12. The round-4 critic verdict is **FAIL at major, 6.5/10**: the
+  muzzle rebuild passes, but the eye integration and pad/cheek legibility are
+  partial. Details in `verification/visual-critic-stage2-round4.md` and
+  `VERIFICATION_REPORT.md` §6.
 - Art source: `art/fur/*.png`; fully reproducible from `tools/blender/`
   (`build_bunny.py` → `bake_maps.py` → `assemble.py`; `analyze_density.py`
   measures per-region texel density).
+
 - Bones include: Root, Spine, Chest, Neck, Head, Jaw, Tail, 4 legs
   (upper+lower), and per-ear 3-bone chains: Ear_L/Ear_Mid_L/Ear_Tip_L
   and Ear_R/Ear_Mid_R/Ear_Tip_R.
