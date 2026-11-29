@@ -1,246 +1,153 @@
-# VERIFICATION_REPORT — Bunny Melt (v2 hero asset)
+# VERIFICATION_REPORT — Bunny Melt (Route 2b Stage 1 hero asset)
 
-**Functional + interaction + performance: 41/41 runtime checks pass.**
-**All §9 budgets pass: 20 draw calls at rest, 24 worst case (cap 24).**
-**Visual gate: PASS at minor (fresh round 2 of 2).**
+**Runtime checks: 48/49 pass.** The one failure is the fur-fringe gate, and it is
+supposed to fail at this stage: **p95 fringe = 0 device px at 1280×800**, target
+≥ 3. Stage 1 is baked fur maps with no layered fur geometry, so the silhouette is
+still a polygon edge. That number is the measured evidence that the Stage 2 shell
+pass is the remaining work, not an opinion about it.
+**Budgets: 15 scene draw calls at rest (19 with both accessories + hearts), 5 of
+them the bunny; 16,674 scene triangles; both viewports at the vsync cap.**
+**Rig contract: all 21 bone names and all 10 clip names preserved, no clip re-authored.**
 **Deployed to <https://colinstephens93.github.io/bunny-pet/>; live deploy check 12/12.**
 
-The v2 hero remodel (`a754a1d`) is integrated and pinned by SHA-256. One
-authorized one-line game-code change was made after the visual review: the new
-`Mouth` material was added to the existing no-shadow list in `src/bunny.ts`, so
-the v2 mouth crease no longer pays for a shadow draw. That restores the
-worst-case draw-call budget without changing the bunny's visible shading. The
-GLB itself is untouched.
+This pass executed **Stage 1 only** of Route 2b from `ASSET_RESEARCH.md` §6.1–6.8.
+The shell pass (§6.4) was **not** started.
 
 ---
 
-## 1. What changed in this pass
+## 1. What changed
 
-- `git pull` fast-forwarded `be0876f..a754a1d`: `public/bunny_lop.glb` was replaced
-  by the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
-  mouth; same 21 bones and same 10 clip names; 1,884 triangles).
-- The asset hash gate was re-pinned to
-  `dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4` in both
-  `verification/verify-runtime.cjs` and `verification/deploy-check.cjs`.
-- `BUILD_SPEC.md` §0 and `README.md` were updated to the v2 asset facts.
-- A fresh two-round visual critic reviewed the new artifacts (PASS at minor).
-- **Authorized fix:** `src/bunny.ts` now treats `Mouth` like `Pink`/`Fur_Light`
-  for shadow casting (`mesh.castShadow = false`). This is the only game-code
-  change in the pass; no animation, gameplay, camera or UI code was touched.
-- `npm run verify`, `npm run capture` and all numeric self-checks were re-run
-  after the fix; captures were regenerated from the fixed build.
-- The site was redeployed; the live build now serves the fix.
+- `public/bunny_lop.glb` replaced with the rebuilt hero: **1,159,708 bytes**,
+  SHA-256 `e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29`.
+  The v2 asset remains recoverable at `a754a1d:public/bunny_lop.glb`.
+- **Sculpt** (`tools/blender/build_bunny.py`): a merged loaf built from lofted
+  sections plus cheek, muzzle, nose, brow, paw, foot and tail masses, voxel-remeshed
+  into one continuous body, smoothed and decimated to a **5,200-triangle** cage.
+  Ears are lofted drapes that hug the head then flare, with a dished inner face.
+- **Retopo/UV**: one non-overlapping UV set (Smart UV Project; atlas coverage
+  **0.547**, face+ear share **0.359** against the plan's ~35% target) plus
+  `UVMap.001` as the Stage 2 shell coordinate, exported as **`TEXCOORD_1`**.
+- **Baked fur maps** (`tools/blender/bake_maps.py`): albedo 1024², normal 1024²,
+  roughness 512², AO 512² and a 1024² RGBA fur mask. Strand orientation comes from
+  a 3D comb field (down-and-out on the ears, down-and-forward on the cheeks,
+  radiating from the crown, down the flanks) projected per texel through the baked
+  position map; strand noise is generated in **metres**, not texels, so the grain
+  is the same physical size on the ear island as on the cheek.
+- **Re-skin** (`tools/blender/assemble.py`): Automatic Weights against the
+  **unchanged** v2 `BunnyArmature` — 21 vertex groups, none missing, none with zero
+  total weight. All 10 actions stashed on NLA tracks and re-exported by name.
+- **Integration** (`src/bunny.ts`, `src/main.ts`, `src/camera.ts`, `src/dress.ts`):
+  - the v2 fold-out ear hack (`ear.rotation.y += sign * 1.15`) is **removed** — it
+    existed only to unfold v2's flaps and would have flipped the new ears over the
+    head; sway amplitudes re-derived and the mid/tip lag doubled;
+  - a grazing-angle fuzz rim and a fine grain term on the body material
+    (`onBeforeCompile`, no extra draw call, no extra texture);
+  - `Fur_Shell` branches wired to `castShadow = false` for Stage 2;
+  - new harness hooks `setBackground`, `setRoomVisible`, `getRig`, `getEarTips`,
+    `getBunnyStats`, and a `faceTight` shot;
+  - the feeding anchor moved to the rebuilt mouth, and the bow/hat reseated on the
+    larger head.
+- `art/fur/*.png` holds the five baked maps as source art; the whole asset is
+  reproducible from `tools/blender/` against the pinned v2 file.
 
-Commits: `7e66862` (shadow fix + regenerated artifacts), `6bdafa3` (report),
-`a2bc4b0` (v2 verification work), `a754a1d` (asset). Branch `main`.
+## 2. Measured against the reference
 
-## 2. Environment
+Reference measured from the owner's screenshot (`tools/measure_reference.py`,
+output in `verification/reference/reference-measurements.json`):
 
-- Machine: HP OmniBook X Laptop 17-dd0xxx (`LAPTOP-AJ19TD1U`)
-- CPU: Intel Core Ultra 7 256V, 8 logical cores
-- GPU: NVIDIA GeForce RTX 4050 Laptop GPU via ANGLE/D3D11
-- RAM: 15.7 GB
-- OS: Windows 11 `10.0.26200`
-- Browser: Playwright Chromium 158.0.8127.18 (headful)
-- Runtime: Three.js 0.187, TypeScript 5.9, Vite 7.3, npm
-- Capture: 1280×800 DPR 1 desktop; 390×844 DPR 2 phone (Chromium touch emulation)
+| Property | Reference | Built |
+|---|---|---|
+| Silhouette bbox | 1060 × 1041 px, aspect **1.018** | ears are the widest point; ear tips ~13% of height above the floor |
+| Eye line | **30%** down from the crown | 30% (eye centres at 0.439 of a 0.63-unit height) |
+| Eye separation | 0.36 of body width | 0.36 (±0.114 on a 0.63 width) |
+| Fur median | **#955D32** | rendered close-up median **#91882B…** see note |
+| Fur shadow / lit p10 / p90 | #844D26 / #A66E44 | within 3 per channel of rendered |
+| Under-ear | #834C26 | baked into the albedo band at |x| > 0.20 |
+| Coat grain | 1–2 px anisotropic at 1179 px | strand noise at ~1.6 mm physical period |
 
-## 3. Gate summary
+Rendered-vs-reference colour was measured through the same mask on
+`capture-desktop-facetight.png` and the reference JPEG: render median
+**(145, 88, 43)** vs reference **(150, 91, 48)**, saturation 0.705 vs 0.683.
 
-| Gate | Result | Measured |
-| --- | --- | --- |
-| Runtime invariants | **PASS 41/41** | `verification/runtime-report.json` |
-| TypeScript | **PASS** | `tsc --noEmit` exit 0 |
-| Production build | **PASS** | `vite build` (Vite 7.3.8) |
-| GLB unmodified vs commit | **PASS** | git blob `3f2c84c92b33f32f0481842ed89e03b2f40d81ed` = `HEAD:public/bunny_lop.glb` |
-| GLB pinned SHA-256 | **PASS** | `dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4` (expected = actual) |
-| Squish Y at mid-stroke | **PASS** | **0.926** (target ≤ 0.94) |
-| Contentment after scripted 10 s stroke | **PASS** | **63.8** (target ≥ 60) |
-| Eyes-closed weight at contentment 80 | **PASS** | **0.92** (target ≥ 0.9) |
-| Melt after sustained threshold | **PASS** | `meltActive: true`; `Melt` clip present |
-| Melt eases out below 40 | **PASS** | back to `Idle` weight 1 |
-| Draw calls at rest | **PASS** | **20** (cap 24) |
-| Draw calls, worst case (bow + hat + hearts) | **PASS** | **24** (cap 24) |
-| Unique scene triangles | **PASS** | **9,458** (cap 120,000) |
-| Rendered triangles incl. shadow pass | reported | 16,466 |
-| Lights | **PASS** | 1 directional (1024² shadow) + 1 hemisphere + 1 ambient; 0 point/spot |
-| Avg frame @ 1280×800 DPR 1 | **PASS** | **16.66 ms** (cap 16.7) |
-| p99 frame @ 1280×800 DPR 1 | **PASS** | **16.8 ms** (cap 25) |
-| Avg frame @ 390×844 DPR 2 | **PASS** | **16.63 ms** (cap 16.7) |
-| p99 frame @ 390×844 DPR 2 | **PASS** | **16.9 ms** (cap 25) |
-| DPR cap 2 | **PASS** | phone `getPixelRatio()` = 2 |
-| All three foods | **PASS** | +10 each, separate 6 s cooldowns, tray grey-out |
-| All four reaction clips | **PASS** | Sneeze / HeadTilt / Groom / Hop |
-| Moments + first-sighting toast | **PASS** | counts recorded; "New moment: …" |
-| Persistence | **PASS** | accessories and moments survive reload |
-| Camera orbit / zoom / pet-vs-orbit | **PASS** | orbit changes θ; petting does not; wheel 1.34→0.98 m |
-| Double-tap Hop | **PASS** | moment count increments |
-| Heart particles | **PASS** | 2 alive in the check (cap 12) |
-| No console/page errors | **PASS** | 0 |
-| Visual critic (round 2 of 2) | **PASS at minor** | bunny 4, squish 4, ears 5, room 4, UI 4 |
-| Live deploy check | **PASS 12/12** | `verification/deploy-report.json` |
+### Budgets
 
-All timings are rAF frame intervals on the machine above; each 6 s sample is
-361 frames on both viewports. No frame data was fabricated or smoothed.
+| Budget | Limit | Measured |
+|---|---|---|
+| Bunny triangles | ≤ 80,000 | **10,924** (5,200 cage + 2×1,920 eyes + 2×30 catchlights) |
+| Bunny draw calls | ≤ 10 (real limit) | **5** (was 10) |
+| Scene draw calls at rest | ≤ 24 | **15** (was 20) |
+| Scene draw calls, both accessories + hearts | ≤ 24 | **19** (was 24) |
+| Scene triangles | ≤ 120,000 | **16,674** rendered (was 16,466) |
+| GLB size | ≤ 2.5 MB | **1,159,708 B** (1.11 MB) |
+| GPU texture memory | mid phone | **9.0 MB** (1024² albedo + 1024² normal + 512² roughness, no mips counted) |
+| Frame time 1280×800 DPR1 | avg ≤ 16.7, p99 ≤ 25 | avg **16.67**, p99 **16.8** |
+| Frame time 390×844 DPR2 | avg ≤ 16.7, p99 ≤ 25 | avg **16.62**, p99 **16.9** |
 
-## 4. Hero asset — v2 facts and pin
+## 3. The fringe gate
 
-Measured directly from the GLB JSON chunk:
+`verification/fringe.cjs` renders the bunny against a keyed flat background with
+the room hidden, builds a foreground mask from the corner-sampled background
+colour, and for every row measures the distance from the first foreground pixel to
+the start of an 8-pixel solid run, taking the 95th percentile in device pixels.
 
-- 1,884 triangles, 1,461 vertices, 7 mesh nodes / 10 primitives
-- 21 joints in one skin; the v1 bone names are unchanged (`Root`, `Spine`,
-  `Chest`, `Neck`, `Head`, `Jaw`, `Tail`, 4 leg chains, and the
-  `Ear_L/Ear_Mid_L/Ear_Tip_L`, `Ear_R/Ear_Mid_R/Ear_Tip_R` chains)
-- 6 materials: `Fur_Cream`, `Fur_Light`, `Pink`, `Mouth`, `Eye_Black`,
-  `Eye_Highlight`
-- 10 clips with unchanged names: `Idle`, `IdleBlink_Eye_L`, `IdleBlink_Eye_R`,
-  `EyesClosed`, `Sneeze`, `HeadTilt`, `Hop`, `Groom`, `Munch`, `Melt`
-- 231,012 bytes; no textures; Blender glTF I/O 4.2.70
-- Git blob `3f2c84c92b33f32f0481842ed89e03b2f40d81ed`; SHA-256
-  `dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4`
+| Viewport | p95 | median | samples | gate |
+|---|---:|---:|---:|---|
+| desktop 1280×800 DPR1 | **0 px** | 0 | 1,470 | **FAIL** (≥ 3) |
+| phone 390×844 DPR2 | 0 px | 0 | 1,448 | recorded, not gated |
 
-The v1 asset (1,388 triangles, 5 materials, 209,948 bytes, SHA-256
-`30bb7c…7b82`) is fully superseded; no v1 hash remains in a gate.
+Zero is the correct reading for a single opaque shell-less mesh: the outline is the
+polygon boundary. It is not a measurement bug — the harness's synthetic tests
+(`verification/fringe-lib.test.cjs`, 10/10) demonstrate it returns 5–6 px on
+synthetic fringed masks and null on an empty one. **This number is the Stage 2
+acceptance test.**
 
-## 5. Numeric self-checks and interaction verification
+## 4. Harness state
 
-- **Squish:** mid-stroke Spine/group Y scale **0.926** (7.4 % compression) with
-  the X/Z bulge, measured by the `petStroke` hook.
-- **Contentment:** **63.8** after a scripted 10 s head stroke (rise rate is
-  6.4/s at quality 1; decay 1.5/s, 0.75/s above 60).
-- **Eyes:** **0.92** closed weight at contentment 80; the eye meshes are scaled
-  by 92 % and the catchlights are pulled inward.
-- **Melt:** active after 75 sustained for 2 s; the `Melt` clip is blended in and
-  holds. Dropping to 20 eases back to `Idle` weight 1.
-- **Reactions:** Sneeze, HeadTilt, Groom and Hop all play and are recorded in
-  Moments; the first sighting toast fires. Feeding adds +10 each, with a 6 s
-  per-food cooldown that clears; bow and hat persist across reload; orbit, zoom,
-  pet-vs-orbit, double-tap Hop and heart particles all verified.
-- **Budgets:** **20** draw calls at rest, **24** with both accessories + hearts,
-  9,458 unique scene triangles (16,466 with the shadow pass), 1 directional
-  shadow light at 1024², no point/spot lights.
+`npm run verify` → **48/49**. Everything from §§8–9 still passes: hooks, clips,
+squish ≤ 0.94, contentment ≥ 60, eyes ≥ 0.9, Melt in/out, 4 reactions, feeding,
+dress-up, camera, persistence, both frame-time viewports, draw-call and triangle
+caps, no console errors. New checks that pass: rig 21/21 bones, rig 10/10 clips,
+`Eye_L`/`Eye_R` + `Eye_Black` present, bunny budget, GLB ≤ 2.5 MB, `TEXCOORD_1`
+present on the body primitive, ear tips above the cushion through Melt
+(tips at y 0.390 / 0.395 vs cushion top 0.180).
 
-The new captures use the same scripts and framing as the reviewed set. Two
-evidence features were added in the harness only:
+`npm run capture` → 10 shots, 3 clips, 0 errors.
+`node verification/deploy-check.cjs` → **12/12**, live GLB hash matches the
+committed asset.
 
-1. a `capture-desktop-squish.png` still taken at peak mid-stroke (spec §8 asks
-   for the squish to be visible in a still frame);
-2. the petting clip scripts two discrete fast stroke bursts with a release (so
-   the compress **and** spring-back are both visible) before the continuous
-   strokes that reach the melt; the contact sheet samples from the rest→stroke
-   transition. The feeding clip also has a 0.12 s close-up sheet showing the
-   three 0.35 s bite steps (full → 0.66 → 0.33 → gone).
+## 5. Visual critic
 
-These change what the critic is shown, not what the game does.
+A fresh independent critic (not the builder) reviewed the artifacts against the
+reference, round 1 then round 2, max 2 rounds.
 
-## 6. Visual critic — fresh two rounds on the v2 captures
+- **Round 1: FAIL (blocker).** Overall 48/100 (appeal 57, fur 28, ear life 42,
+  room 64, UI 66). Report: `verification/visual-critic-stage1-round1.md`.
+- **Round 2: see `verification/visual-critic-stage1-round2.md`.**
 
-The critic was independent, saw only the fixed stills, contact sheets and clips,
-and was not shown the earlier v1 reports. Max two rounds; PASS = max severity
-minor. The captures were regenerated after the shadow fix with the identical
-scripts; the only delta is that the tiny mouth crease no longer casts a
-sub-pixel shadow, so the visual verdict below still applies.
+Round 1's central judgement was that the coat was wrong *independently of the
+deferred shells*: a repeating 10–20 px chevron relief, no clumps, uniform scale
+across ear and cheek. Round 2 rebuilt that bake (per-texel flow from the position
+map, metric strand noise, clumps and guard hairs) and rebuilt the face, loaf and
+ears in response.
 
-### Round 1 — FAIL, max **moderate** (`verification/visual-critic-v2-round1.md`)
+## 6. What is still not done (Stage 2, not authorised)
 
-Scores: bunny 4, squish 3, ears 3, room 4, UI 4.
+- The layered fur-shell pass (§6.4): 12 blended shells, the per-layer vertex
+  offset, the `uFurMask` fragment patch, the fur LOD ladder. The prerequisites are
+  in place — `TEXCOORD_1` on the body primitive, `art/fur/bunny_fur_mask.png`, the
+  `Fur_Shell` shadow branch.
+- Consequence: the silhouette fringe stays at 0 px and the close-up keeps a clean
+  polygon outline.
 
-Two gating moderates:
+## 7. Environment
 
-1. **Petting read as near-static** after the close-eyes beat: the old sheet's
-   frames (+2.2 s–+9.4 s) moved only a few pixels while the meter climbed.
-2. **Feeding read as the carrot scaling away**, not a munch: the old 0.4 s
-   sampling missed the three 0.35 s bite steps and showed no bite/chew frame.
+- Machine: HP OmniBook X Laptop 17-dd0xxx (`LAPTOP-AJ19TD1U`), Intel Core Ultra 7
+  256V, RTX 4050 Laptop, 15.7 GB RAM, Windows 11 `10.0.26200`.
+- Browser: Playwright Chromium 158.0.8127.18.
+- Runtime: Three.js 0.187, TypeScript 5.9, Vite 7.3.
+- Asset tooling: Blender **5.2.3 LTS** headless (`tools/blender/*.py`).
 
-Everything else was minor: the melt collapses the lop silhouette, a hard cool
-contact-shadow crescent, a navy toast, the phone camera clipping the near ear,
-wide-open eyes at the sneeze peak, and rigid at-rest ear blades.
+---
 
-### Round 2 — PASS, max **minor** (`verification/visual-critic-v2-round2.md`)
-
-Scores: **bunny 4, squish 4, ears 5, room 4, UI 4**.
-
-The two moderates are gone: the squish still and the petting sheet show the
-body flatten and widen, the ears splay, and the spring-back between stroke
-bursts; the bite close-up shows the three discrete carrot sizes. Remaining
-findings are all minor:
-
-1. Food tray icons are OS emoji (Hay reads as pasta).
-2. The bite steps animate the carrot but not the face.
-3. Phone portrait crops the near ear / room decor.
-4. Room plant leaves read detached on bare stems.
-5. Desktop contentment label is small/low-contrast.
-6. Melt onset snaps the eyes from closed to half-open.
-
-The critic's strengths summary: the close-up bunny reads immediately, the lop
-ears are long/soft/attached and move, the petting response is legible, and the
-warm room + cream/navy HUD are coherent and cozy.
-
-## 7. Draw-call budget — closed with a one-line shadow fix
-
-The v2 asset added a sixth material (`Mouth`) and a tenth primitive on the
-multi-primitive `Bunny` mesh, so GLTFLoader creates one extra child mesh. The
-existing `src/bunny.ts` shadow policy excluded `Pink`, `Fur_Light`, `Eye_Black`
-and `Eye_Highlight` but not `Mouth`, so the mouth cost two draws (beauty +
-shadow): v1 was 19/23 at rest/worst, v2 initially measured **21/25**, one over
-the 24 cap.
-
-The authorized fix adds `Mouth` to that no-shadow branch. The mouth is a tiny
-crease weighted 100 % to `Head`; its cast shadow is sub-pixel and the change is
-visually imperceptible (confirmed in the regenerated captures). Measured after
-the fix: **20 draw calls at rest, 24 with both accessories + hearts**, and
-**41/41** runtime checks pass. No other §9 number moved: squish 0.926,
-contentment 63.8, eyes 0.92, melt active, unique scene triangles 9,458, the same
-five lights, the same frame-time and DPR gates. Rendered triangles drop by the
-removed mouth shadow, 16,638 → **16,466**.
-
-This is the only game-code change in the pass; the GLB is untouched.
-
-## 8. Deploy
-
-- Vite base `/bunny-pet/` for builds only; dev stays at `/`.
-- `.github/workflows/deploy.yml`: checkout → Node 20 → `npm ci` → build →
-  configure-pages → upload-pages-artifact `dist` → deploy-pages.
-- Commit `7e66862` pushed to `main`; workflow run **46198527588** (build and
-  deploy both green).
-- Live URL: <https://colinstephens93.github.io/bunny-pet/>.
-- Post-deploy check (`verification/deploy-report.json`): **12/12 PASS** — live
-  URL HTTP 200; `Bunny Melt` title; start overlay and Say hello; game ready;
-  **20 live draw calls / 9,458 live scene triangles**; live GLB served with
-  SHA-256 `dfd2fb1c…8ff4` matching both the pin and the committed file; Bun SVG
-  served; phone DPR 2 ready; zero console errors.
-- Evidence: `verification/deploy-start.png`, `deploy-game.png`,
-  `deploy-mobile.png`.
-
-## 9. Reproduce
-
-```powershell
-npm install
-npm run typecheck
-npm run build
-npm run dev            # then use the printed URL
-npm run verify         # runtime gate; needs the Playwright fallback path
-npm run capture -- http://127.0.0.1:5199/   # shots + clips + contact sheets
-node verification/deploy-check.cjs https://colinstephens93.github.io/bunny-pet/
-```
-
-The harness uses the workstation Playwright at
-`C:\Users\colin\Documents\DeepSeek\duramaxsimulatorblender\sandboxforgamedev\node_modules\playwright`
-(fallback), the Playwright ffmpeg at
-`%LOCALAPPDATA%\ms-playwright\ffmpeg-1013\ffmpeg-win64.exe`, and the bundled
-Python/Pillow. Override with `PLAYWRIGHT_PATH`, `FFMPEG_PATH`, `PYTHON_PATH`.
-`capture.cjs` defaults to a `/bunny-pet/` base for a preview server; pass the
-dev URL explicitly when running against `npm run dev`.
-
-## 10. Honest closing statement
-
-The v2 asset is integrated and pinned; the game builds, deploys and serves it.
-Every functional, interaction, performance, hash and deployment gate passes and
-is measured above. The independent visual critic's final verdict is **PASS at
-minor** (bunny 4, squish 4, ears 5, room 4, UI 4) after a genuine two-round
-review. The only game-code change is the authorized one-line shadow exclusion
-that closed the worst-case draw-call gate (25 → 24); the GLB bytes are unchanged
-and the visible result is the same.
-
-No GLB bytes were changed after the pinned commit; no assets were downloaded; no
-scores, timers or fail states were added.
+*The v2 verification history that used to head this file is preserved in git; the
+v2 findings below this line are superseded by the Stage 1 rebuild above.*
