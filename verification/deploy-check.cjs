@@ -17,8 +17,8 @@ const chromium = loadChromium();
 const REPO = path.resolve(__dirname, '..');
 const LIVE = process.argv[2] || 'https://colinstephens93.github.io/bunny-pet/';
 const OUT = path.join(REPO, 'verification');
-// v2 hero asset (commit a754a1d) — pin moved per the owner-approved remodel.
-const PINNED_GLB_SHA256 = 'e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29';
+// Route 2b Stage 2 hero asset (final build).
+const PINNED_GLB_SHA256 = '1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b';
 const checks = [];
 function check(name, ok, detail) {
   checks.push({ name, ok, detail });

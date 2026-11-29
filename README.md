@@ -8,13 +8,14 @@ squishes, its ears sway, its eyes close and it melts. Feed it, dress it up, and
 collect its hidden reactions.
 
 Built with Three.js + TypeScript + Vite. The hero asset is
-public/bunny_lop.glb (Route 2b **Stage 2** rebuild: **71,500 triangles** —
+`public/bunny_lop.glb` (Route 2b **Stage 2** rebuild: **71,488 triangles** —
 5,200-triangle body cage + 62,400-triangle merged 12-layer fur shell stack +
-2×1,920 eye meshes + 2×30 catchlights — 21 joints, 4 materials, baked fur maps
-and a single-draw shell pass layered by TEXCOORD_1; see ASSET_RESEARCH.md §6
-and BUILD_SPEC §0). Every piece of scenery is procedural geometry with
-flat/vertex colours; the hero's textures are one 1024² albedo, one 1024² normal,
-a 512² roughness map and a 512² shell tint/alpha map. No sound in v1.
+2×1,920 eye meshes + a 24-triangle nose leather + a 24-triangle inner-mouth
+slot — 21 joints, 5 materials, baked fur maps and a single-draw shell pass
+layered by `TEXCOORD_1`; see `ASSET_RESEARCH.md` §6 and BUILD_SPEC §0). Every
+piece of scenery is procedural geometry with flat/vertex colours; the hero's
+textures are one 1024² albedo, one 1024² normal, a 512² roughness map and a
+512² shell tint/alpha map. No sound in v1.
 
 ```bash
 npm install
@@ -84,9 +85,9 @@ The full measured gate table and the independent visual critic reports are in
 
 ## At a glance
 
-- 60 fps target; DPR cap 2; 15 draw calls at rest (19 max with both accessories
-  and hearts), 9,458 unique scene triangles (16,674 rendered including the
-  shadow pass), 71,500-triangle hero asset in 6 draws.
+- 60 fps target; DPR cap 2; 18 draw calls at rest (22 max with both accessories
+  and hearts), 79,062 unique scene triangles (69,622 rendered including the
+  shadow pass), 71,488-triangle hero asset in 6 draws.
 - One directional light with a 1024² shadow map, plus hemisphere and ambient
   fill; a soft procedural window pool and wall glow.
 - Contentment rises at up to 6.4/s while stroking (scaled by smoothness), decays

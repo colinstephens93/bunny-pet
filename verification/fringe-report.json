@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T14:48:29.860Z",
+  "generatedAt": "2026-11-29T15:30:03.988Z",
   "base": "http://127.0.0.1:5199/?verify=1",
   "threshold": 3,
   "background": "#FF00FF",
@@ -31,12 +31,12 @@
       "samples": 1502,
       "leftSamples": 751,
       "rightSamples": 751,
-      "meanCoverage": 0.580613,
-      "foregroundPixels": 594548,
+      "meanCoverage": 0.593667,
+      "foregroundPixels": 607915,
       "bbox": {
-        "x": 168,
+        "x": 155,
         "y": 47,
-        "w": 974,
+        "w": 1004,
         "h": 753
       },
       "gated": true,
@@ -62,18 +62,18 @@
         0,
         255
       ],
-      "p95": 3,
+      "p95": 5,
       "median": 0,
-      "samples": 1228,
-      "leftSamples": 614,
-      "rightSamples": 614,
-      "meanCoverage": 0.253316,
-      "foregroundPixels": 333526,
+      "samples": 2530,
+      "leftSamples": 1265,
+      "rightSamples": 1265,
+      "meanCoverage": 0.70394,
+      "foregroundPixels": 926835,
       "bbox": {
-        "x": 47,
-        "y": 616,
-        "w": 702,
-        "h": 616
+        "x": 0,
+        "y": 296,
+        "w": 780,
+        "h": 1269
       },
       "gated": false,
       "pass": true,

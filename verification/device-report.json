@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T15:19:38.341Z",
+  "generatedAt": "2026-11-29T15:22:56.415Z",
   "base": "http://127.0.0.1:5199/?verify=1",
   "physicalDevice": false,
   "hardwareNote": "No physical handset was attached to this machine (no adb/USB device, no Android SDK). These are phone-class Chromium profiles: the plan viewport with a 4x CPU throttle and a 2.25x-pixel fill-rate stress profile. A true mid-range Android run is still required before claiming a certified real-device result.",
@@ -20,21 +20,21 @@
         "avg": 16.68,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 29.5,
+        "max": 30.8,
         "frames": 480
       },
       "face": {
-        "avg": 16.66,
+        "avg": 16.69,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 27.3,
-        "frames": 481
+        "max": 35.3,
+        "frames": 480
       },
       "close12": {
         "avg": 16.66,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 16.9,
+        "p99": 16.9,
+        "max": 17.5,
         "frames": 361
       },
       "startLod": 6,
@@ -91,24 +91,24 @@
         1688
       ],
       "start": {
-        "avg": 16.67,
+        "avg": 16.7,
         "p95": 16.8,
-        "p99": 17,
-        "max": 34.3,
+        "p99": 16.9,
+        "max": 34.5,
         "frames": 480
       },
       "face": {
-        "avg": 16.68,
+        "avg": 16.64,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 27.7,
-        "frames": 480
+        "max": 31.5,
+        "frames": 481
       },
       "close12": {
-        "avg": 16.63,
+        "avg": 16.64,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 17.1,
+        "max": 17.2,
         "frames": 361
       },
       "startLod": 6,
@@ -172,17 +172,17 @@
         "frames": 481
       },
       "face": {
-        "avg": 16.68,
+        "avg": 16.67,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 33.9,
+        "max": 27.8,
         "frames": 480
       },
       "close12": {
-        "avg": 16.64,
+        "avg": 16.63,
         "p95": 16.8,
-        "p99": 16.9,
-        "max": 26.3,
+        "p99": 16.8,
+        "max": 22.4,
         "frames": 361
       },
       "startLod": 6,

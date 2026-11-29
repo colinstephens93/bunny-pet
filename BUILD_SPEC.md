@@ -18,21 +18,22 @@ was superseded on 2026-11-29 by the Route 2b **Stage 1** rebuild (commit
 `2609c6e`), and **Stage 2** adds the merged fur-shell pass on top of it. The
 v2 file is recoverable from git history at `a754a1d:public/bunny_lop.glb`.
 Verified facts:
-- **71,500 triangles**: 5,200-triangle body cage + 62,400-triangle merged
-  shell stack (12 × 5,200) + two 1,920-triangle eyes + two 30-triangle
-  catchlights. **21 joints**, **4 materials** (`Fur_Coat`, `Fur_Shell`,
-  `Eye_Black`, `Eye_Highlight`), 2,414,768 bytes, 4 embedded WebP textures
-  (1024² albedo, 1024² normal, 512² roughness, 512² shell tint/alpha).
+- **71,488 triangles**: 5,200-triangle body cage + 62,400-triangle merged
+  shell stack (12 × 5,200) + two 1,920-triangle eyes + a 24-triangle nose
+  leather + a 24-triangle inner-mouth slot. **21 joints**, **5 materials**
+  (`Fur_Coat`, `Fur_Shell`, `Eye_Black`, `Nose_Leather`, `Mouth_Inner`),
+  2,387,836 bytes, 4 embedded WebP textures (1024² albedo, 1024² normal,
+  512² roughness, 512² shell tint/alpha).
 - Stage 2 is the sculpt + baked-fur-map + re-skin + shell pass from
   `ASSET_RESEARCH.md` §6.1–6.8: 12 displaced copies of the skinned body are
   joined inner→outer into **one** blended primitive, with the layer coordinate
   in **`TEXCOORD_1`** (`uv1.x = layer/11`). The base body stays opaque; the
-  bunny is **6 draws** (body, shell, 2 eyes, 2 catchlights).
+  bunny is **6 draws** (body, shell, 2 eyes, nose, mouth).
 - The correction to the Stage 1 record: the asset was always **9,100
   triangles** (5,200 + 2×1,920 + 2×30). The 10,924 figure in the Stage 1
   report was an arithmetic error, not a different build, and is corrected
   wherever it appeared.
-- SHA-256 `8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315`,
+- SHA-256 `1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b`,
   pinned by the verification harness. Meshopt-compressed
   (`EXT_meshopt_compression`), decoded by Three's bundled `MeshoptDecoder`.
 - Art source: `art/fur/*.png`; fully reproducible from `tools/blender/`

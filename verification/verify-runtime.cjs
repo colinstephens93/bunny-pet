@@ -435,7 +435,7 @@ function strokePath(page, count = 600, kind = 'head') {
     { triangles: bunnyStats.triangles, expected: 71488 },
   );
   check(
-    'Bunny is 6 draws (opaque body + one merged shell + 2 eyes + 2 catchlights)',
+    'Bunny is 6 draws (opaque body + one merged shell + 2 eyes + nose + mouth)',
     bunnyStats.draws === 6,
     { draws: bunnyStats.draws, expected: 6 },
   );
