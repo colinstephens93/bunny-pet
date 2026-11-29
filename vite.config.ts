@@ -12,6 +12,7 @@ export default defineConfig(({ command }) => ({
         '**/*.tmp',
         '**/*.md',
         '**/dist/**',
+        '**/_research/**',
         '**/node_modules/**',
         '**/.git/**',
       ],
