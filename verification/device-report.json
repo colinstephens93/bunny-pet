@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-29T20:46:52.409Z",
-  "base": "http://127.0.0.1:5199/?verify=1",
+  "generatedAt": "2026-11-29T23:20:04.393Z",
+  "base": "http://127.0.0.1:5289/?verify=1",
   "physicalDevice": false,
   "hardwareNote": "No physical handset was attached to this machine (no adb/USB device, no Android SDK). These are phone-class Chromium profiles: the plan viewport with a 4x CPU throttle and a 2.25x-pixel fill-rate stress profile. A true mid-range Android run is still required before claiming a certified real-device result.",
   "engine": "Chromium (Playwright) with d3d11 ANGLE and the discrete GPU",
@@ -17,27 +17,27 @@
         1688
       ],
       "start": {
-        "avg": 16.64,
+        "avg": 16.65,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 17,
+        "max": 16.9,
         "frames": 481
       },
       "face": {
         "avg": 16.66,
         "p95": 16.8,
-        "p99": 16.9,
-        "max": 32.1,
+        "p99": 16.8,
+        "max": 16.9,
         "frames": 481
       },
       "close12": {
         "avg": 16.66,
         "p95": 16.8,
-        "p99": 16.9,
-        "max": 25.1,
+        "p99": 16.8,
+        "max": 17.2,
         "frames": 361
       },
-      "startLod": 6,
+      "startLod": 8,
       "faceLod": 8,
       "close12Lod": 12,
       "scene": {
@@ -92,25 +92,25 @@
       "start": {
         "avg": 16.67,
         "p95": 16.8,
-        "p99": 16.9,
-        "max": 24.1,
-        "frames": 481
-      },
-      "face": {
-        "avg": 16.64,
-        "p95": 16.8,
-        "p99": 16.9,
+        "p99": 16.8,
         "max": 16.9,
         "frames": 481
       },
-      "close12": {
-        "avg": 16.68,
+      "face": {
+        "avg": 16.63,
         "p95": 16.8,
-        "p99": 16.9,
-        "max": 28.7,
-        "frames": 360
+        "p99": 16.8,
+        "max": 17,
+        "frames": 481
       },
-      "startLod": 6,
+      "close12": {
+        "avg": 16.64,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 17,
+        "frames": 361
+      },
+      "startLod": 8,
       "faceLod": 8,
       "close12Lod": 12,
       "scene": {
@@ -165,25 +165,25 @@
       "start": {
         "avg": 16.67,
         "p95": 16.8,
-        "p99": 16.9,
-        "max": 34.7,
-        "frames": 480
+        "p99": 16.8,
+        "max": 16.8,
+        "frames": 481
       },
       "face": {
-        "avg": 16.65,
+        "avg": 16.67,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 23.9,
+        "p99": 16.9,
+        "max": 16.9,
         "frames": 481
       },
       "close12": {
-        "avg": 16.64,
+        "avg": 16.65,
         "p95": 16.8,
-        "p99": 16.8,
+        "p99": 16.9,
         "max": 16.9,
         "frames": 361
       },
-      "startLod": 6,
+      "startLod": 8,
       "faceLod": 8,
       "close12Lod": 12,
       "scene": {
