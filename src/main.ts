@@ -917,7 +917,7 @@ class Game {
 
   private mouthWorld(): THREE.Vector3 {
     if (!this.bunny) return new THREE.Vector3(0, 0.35, 0.2);
-    // The dark inner-mouth slot is the anchor now, not the old nose tip.
+    // The muzzle is fur/shader now; the rig returns a Head-bone-local anchor.
     const fromMesh = this.bunny.getMouthWorld();
     if (fromMesh) return fromMesh;
     return this.bunny.model.localToWorld(new THREE.Vector3(0, 0.278, -0.245));

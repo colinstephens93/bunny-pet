@@ -422,14 +422,13 @@ def main():
     )[..., None]
     albedo = albedo * (1 - 0.08 * inner_ear)
 
-    # ---- muzzle pad + a soft rabbit Y (2026-11-29 fix round) -------------
-    # The Stage 2 bake painted the reference's muzzle Y with hard sub-2-texel
-    # masks. The muzzle island is only ~21x32 texels, so those masks landed as
-    # a pale "paper fold" polygon plus a wire-like X of dark lines between the
-    # nose and mouth (critic M1). The pad and cheeks are geometry now
-    # (build_bunny.py) and the AO bake carries their creases, so the albedo
-    # only adds broad, soft shading: a fur break around the nose, a feathered
-    # philtrum and a lip shadow. No lighter decal, no straight-edged mask.
+    # ---- rabbit muzzle + pad/cheek boundary (2026-11-29 round 4) ---------
+    # The black nose leather and the floating mouth ellipse are gone; the
+    # muzzle is fur now. This bake only adds broad, low-frequency shading: the
+    # two lobes are slightly lifted, the pad/cheek boundary is a soft AO ring and
+    # the cheeks get a shade. The crisp Y philtrum + thin mouth line are drawn
+    # in bind-pose space in the runtime Fur_Coat shader, because the muzzle UV
+    # island is only ~21x32 texels and cannot carry a 2 px line.
     face_front = np.clip((py - 0.145) / 0.055, 0.0, 1.0)
     muzzle_ell = np.sqrt((px / 0.060) ** 2 + ((pz - 0.292) / 0.048) ** 2 + ((py - 0.245) / 0.034) ** 2)
     muzzle = np.clip(1.0 - (muzzle_ell - 0.60) / 0.40, 0.0, 1.0) * face_front
@@ -439,26 +438,22 @@ def main():
     cheek_shade = np.exp(-(((np.abs(px) - 0.060) / 0.045) ** 2 + ((pz - 0.292) / 0.038) ** 2)) * face_front
     albedo = albedo * (1 - 0.10 * cheek_shade[..., None])
 
-    # Soft fur break under the nose leather. The dark nose itself is a mesh;
-    # this is only the occlusion halo where fur meets leather.
-    nose = np.exp(-(((px / 0.030) ** 2 + ((pz - 0.310) / 0.026) ** 2)) * 1.2) * face_front
-    # Feathered philtrum: 8-12 mm wide, no hard centre line, so it can never
-    # alias into a wire at this UV density.
-    phil = (
-        (1.0 - smoothstep_np(0.0030, 0.0075, np.abs(px)))
-        * smoothstep_np(0.278, 0.287, pz)
-        * (1.0 - smoothstep_np(0.303, 0.311, pz))
-    )
+    # pad/cheek AO ring: a single soft trough where the two lobes meet the
+    # cheeks. Never a light patch, and 17 mm wide so it cannot alias into a fold.
+    pad_ring = np.sqrt((px / 0.068) ** 2 + ((pz - 0.296) / 0.052) ** 2)
+    crease = np.exp(-(((pad_ring - 1.0) / 0.16) ** 2))
+    crease *= smoothstep_np(0.262, 0.278, pz) * (1.0 - smoothstep_np(0.330, 0.346, pz))
+    crease *= smoothstep_np(0.012, 0.030, np.abs(px)) * face_front
+    albedo = albedo * (1 - 0.07 * crease[..., None])
+
+    # pad lobes: a very slight warm lift from the form, not a decal
+    lobes = np.exp(-(((np.abs(px) - 0.030) / 0.024) ** 2 + ((pz - 0.293) / 0.022) ** 2)) * face_front
+    albedo = albedo * (1 + 0.020 * lobes[..., None])
+
+    # soft fur-break around where the nose leather used to sit: darkening only
+    nose = np.exp(-(((px / 0.026) ** 2 + ((pz - 0.313) / 0.020) ** 2)) * 1.2) * face_front
+    albedo = albedo * (1 - 0.06 * nose[..., None])
     mouth_z = 0.271 + 0.010 * np.clip(np.abs(px) / 0.034, 0.0, 1.0) ** 1.7
-    mouth = (
-        (1.0 - smoothstep_np(0.0028, 0.0062, np.abs(pz - mouth_z)))
-        * (1.0 - smoothstep_np(0.028, 0.040, np.abs(px)))
-    )
-    nose_col = srgb_to_linear((0x4A, 0x2C, 0x24))
-    mouth_col = srgb_to_linear((0x3A, 0x1E, 0x18))
-    albedo = albedo * (1 - 0.20 * nose[..., None]) + nose_col[None, None, :] * (0.20 * nose[..., None])
-    albedo = albedo * (1 - 0.32 * phil[..., None]) + mouth_col[None, None, :] * (0.32 * phil[..., None])
-    albedo = albedo * (1 - 0.22 * mouth[..., None]) + mouth_col[None, None, :] * (0.22 * mouth[..., None])
 
     # Eye rims: a soft socket shadow so the bigger bead reads as buried in fur.
     # The first pass had the top-arc term inverted (it darkened the cheek, not
@@ -479,16 +474,14 @@ def main():
     albedo = np.clip(albedo, 0.0, 1.0)
 
     # ---- normal map from the strand height -------------------------------
-    # The pad and cheek *volume* is real geometry now. The normal field only
-    # adds the shallow philtrum groove and a soft lip crease on top of it: a
-    # wide, low-relief Y, not the hard raised crease lines that helped make the
-    # Stage 2 muzzle read as folded paper.
-    nose_h = 0.0
-    phil_h = -0.55 * np.exp(-((px / 0.0055) ** 2)) * (
-        smoothstep_np(0.279, 0.288, pz) * (1.0 - smoothstep_np(0.300, 0.308, pz))
+    # The pad, lobes and cheek crease are real geometry now. The normal field
+    # only adds a broad, shallow philtrum groove and a soft lip crease on top
+    # of it: wide, low-relief, never a hard raised line.
+    phil_h = -0.32 * np.exp(-((px / 0.010) ** 2)) * (
+        smoothstep_np(0.280, 0.294, pz) * (1.0 - smoothstep_np(0.306, 0.320, pz))
     )
-    mouth_h = -0.24 * np.exp(-((pz - mouth_z) / 0.0042) ** 2) * (
-        1.0 - smoothstep_np(0.026, 0.038, np.abs(px))
+    mouth_h = -0.14 * np.exp(-(((pz - mouth_z) / 0.008) ** 2)) * (
+        1.0 - smoothstep_np(0.026, 0.040, np.abs(px))
     )
     cheek_h = np.zeros_like(px)
     for sx in (-0.088, 0.088):
@@ -500,7 +493,7 @@ def main():
     # scaled harder or it disappears under the grain, but not so hard that a
     # 2-texel mask becomes a lit ridge.
     h_fur = 1.00 * strand + 0.10 * clump + 0.05 * guard
-    h_face = (nose_h + phil_h + mouth_h + cheek_h + muzzle_h) * face_front
+    h_face = (phil_h + mouth_h + cheek_h + muzzle_h) * face_front
     gxf = np.gradient(h_fur, axis=1)
     gyf = np.gradient(h_fur, axis=0)
     gxf_face = np.gradient(h_face, axis=1)
@@ -518,7 +511,7 @@ def main():
     # ---- roughness -------------------------------------------------------
     rough = 0.58 + 0.14 * (strand - 0.5) * 2.0
     rough = rough * (1 - 0.10 * belly[..., 0])
-    rough = rough * (1 - 0.26 * nose) - 0.05 * mouth
+    rough = rough * (1 - 0.18 * nose)
     rough = np.clip(rough, 0.42, 0.76)
 
     # ---- fur mask (RGBA) --------------------------------------------------
@@ -528,8 +521,8 @@ def main():
     cells = value_noise(along_m / 0.0028, across_m / 0.0022, 41.0)
     cov = np.clip((cells - 0.38) / 0.30, 0.0, 1.0) * (0.42 + 0.58 * strand) * (0.55 + 0.45 * clump)
     cov = smoothstep_np(0.26, 0.62, cov)
-    # no shell over the nose leather / mouth line: the face detail must survive
-    cov = cov * (1.0 - 0.85 * nose) * (1.0 - 0.45 * mouth)
+    # The muzzle is fur now, so the shell pass is not masked out anywhere: the
+    # grazing-angle fade in the runtime shader keeps the interior clean.
     root = srgb_to_linear(COLOUR_DARK)
     tip = srgb_to_linear(COLOUR_LIT)
     tint_mix = np.clip(

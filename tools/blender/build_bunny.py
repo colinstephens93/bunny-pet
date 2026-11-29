@@ -40,12 +40,12 @@ BODY_RINGS = [
     (0.038, 0.150, 0.165, 0.008, 2.30),
     (0.072, 0.176, 0.190, 0.008, 2.32),
     (0.112, 0.198, 0.210, 0.008, 2.36),
-    (0.158, 0.216, 0.226, 0.010, 2.40),
-    (0.205, 0.230, 0.238, 0.012, 2.40),
-    (0.255, 0.242, 0.248, 0.014, 2.40),
-    (0.305, 0.250, 0.253, 0.016, 2.40),
-    (0.355, 0.254, 0.253, 0.018, 2.40),
-    (0.400, 0.252, 0.248, 0.020, 2.38),
+    (0.158, 0.219, 0.226, 0.010, 2.40),
+    (0.205, 0.236, 0.238, 0.012, 2.40),
+    (0.255, 0.251, 0.248, 0.014, 2.40),
+    (0.305, 0.259, 0.253, 0.016, 2.40),
+    (0.355, 0.260, 0.253, 0.018, 2.40),
+    (0.400, 0.255, 0.248, 0.020, 2.38),
     (0.440, 0.246, 0.240, 0.024, 2.36),
     (0.475, 0.236, 0.230, 0.028, 2.34),
     (0.505, 0.223, 0.218, 0.032, 2.30),
@@ -253,13 +253,20 @@ def delete_body_remnants(objs):
 
 
 def shape_face(body):
-    """Push the muzzle pad, cheek mounds, chin and brow shelf out of the loft.
+    """Push the two-lobed muzzle pad, cheek mounds, chin and brow out of the loft.
 
     Separate ellipsoids unioned into the head leave a visible crease at every
     intersection (and the AO bake turns those creases into hard lines). A
     smooth displacement of the head surface itself has no union seam, so the
     same volume reads as one soft mass. The displacement is applied *before*
     the voxel remesh, which then keeps only the broad shape.
+
+    2026-11-29 round 4: the nose/mouth are unfrozen. The single soft pad is
+    replaced by two lobes with a central groove, the cheeks get a lateral
+    flare (the lower face now measures ~5 % wider than the eye line), and a
+    shallow pad/cheek crease is cut between them. The runtime Fur_Coat shader
+    adds the crisp AO boundary and the Y philtrum; this pass only has to
+    survive the 5.2k-triangle remesh.
     """
     import math as _m
 
@@ -274,20 +281,32 @@ def shape_face(body):
         if front <= 0.0:
             continue
         bump = 0.0
-        # two cheek mounds either side of the pad: the reference's W is carried
-        # by these being the fullest, widest part of the lower face, with the
-        # nose pad sitting slightly between them
+        lateral = 0.0
+        # cheek mounds: the fullest, widest part of the lower face. The lateral
+        # term rounds the front of the cheek without out-running the loft's
+        # own widened silhouette (4-6 % wider than the eye line).
         for sx in (-1.0, 1.0):
-            bump += 0.026 * bell(x - sx * 0.100, z - 0.298, 0.085, 0.050, 3.0)
-        # muzzle pad under the nose: flatter and a touch less proud than the
-        # cheeks so the W reads instead of a single snout
-        bump += 0.016 * bell(x, z - 0.290, 0.065, 0.042, 3.0)
+            c = bell(x - sx * 0.100, z - 0.298, 0.085, 0.050, 3.0)
+            bump += 0.030 * c
+            lateral += 0.0065 * c
+        # two muzzle lobes either side of the philtrum: a fur pad, not a snout.
+        # Kept shallow (10.5 mm) and wide so the remesh cannot turn the outline
+        # into a plate; the Y is carried by shading.
+        for sx in (-1.0, 1.0):
+            bump += 0.0105 * bell(x - sx * 0.030, z - 0.293, 0.038, 0.034, 2.5)
+        # central philtrum groove (broad enough to survive the voxel remesh)
+        bump -= 0.0020 * bell(x, z - 0.296, 0.010, 0.030, 2.0)
+        # pad/cheek crease: a shallow, wide valley at the boundary
+        for sx in (-1.0, 1.0):
+            bump -= 0.0018 * bell(x - sx * 0.060, z - 0.292, 0.018, 0.030, 2.0)
         # lower-lip / chin shelf
         bump += 0.008 * bell(x, z - 0.258, 0.045, 0.026, 3.0)
+        bump += 0.004 * bell(x, z - 0.246, 0.030, 0.018, 2.0)
         # brow: a shallow 3 mm shelf, not a horn
         for sx in (-1.0, 1.0):
             bump += 0.003 * bell(x - sx * 0.118, z - 0.458, 0.060, 0.022, 2.0)
         v.co.y = y + bump * front
+        v.co.x = x + _m.copysign(1.0, x) * lateral * front
 
 
 def build_sculpt():
@@ -512,7 +531,7 @@ def attach_to_head(ob, arm, desired_world):
 
 
 def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.445, sink=0.0105,
-               eye_radii=(0.0112, 0.0390, 0.0162), hl_radii=(0.0042, 0.0042, 0.0042)):
+               eye_radii=(0.0097, 0.0390, 0.0225), hl_radii=(0.0042, 0.0042, 0.0042)):
     """Drop the v2 eyeballs onto the new face: ray-cast the surface, sink them
     so only a bead shows, and shape the vertical teardrop with node scale.
 
@@ -538,8 +557,10 @@ def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.445, sink=0.
         r0 = mesh_half_extents(ob)
         scale = Vector((eye_radii[0] / r0[0], eye_radii[1] / r0[1], eye_radii[2] / r0[2]))
         # A slight per-side Y tilt turns the vertical ellipse into an almond;
-        # the reference eyes are tilted, not symmetric ovals.
-        tilt = Matrix.Rotation(math.radians(10.0 if sx > 0 else -10.0), 4, "Y")
+        # the reference eyes are tilted, not symmetric ovals. Round 4 narrows
+        # and lengthens the bead (31 x 66 px projected) so the fur hood leaves
+        # a tall almond rather than a round dot.
+        tilt = Matrix.Rotation(math.radians(14.0 if sx > 0 else -14.0), 4, "Y")
         attach_to_head(ob, arm, Matrix.Translation(centre) @ tilt @ Matrix.Diagonal(scale).to_4x4())
         placed[ob.name] = centre
         log(f"eye {ob.name}: surface y={loc.y:.4f} -> centre {tuple(round(v,4) for v in centre)} scale {tuple(round(v,3) for v in scale)}")
@@ -578,8 +599,13 @@ def round_eyes(eye_obs, levels=2):
         log(f"eye {ob.name}: {len(ob.data.polygons)} faces after subdivision")
 
 
-def face_material(name, colour, rough):
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+def lid_material():
+    """Under-fur lid hood: a matte, slightly darker fur colour.
+
+    Kept as its own GLB material (one draw per eye lid) so the runtime can give
+    it the feathered alpha edge without touching the coat's opaque material.
+    """
+    mat = bpy.data.materials.new("Lid_Fur")
     mat.use_nodes = True
     mat.use_backface_culling = True
     nt = mat.node_tree
@@ -588,56 +614,85 @@ def face_material(name, colour, rough):
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
         out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None) or nt.nodes.new("ShaderNodeOutputMaterial")
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    bsdf.inputs["Base Color"].default_value = (colour[0], colour[1], colour[2], 1.0)
-    bsdf.inputs["Roughness"].default_value = rough
+    # Warm muted tan close to the lit coat: the hood has to read as face fur
+    # crossing the bead, not a dark ring around it.
+    bsdf.inputs["Base Color"].default_value = (0.300, 0.150, 0.075, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.95
     bsdf.inputs["Metallic"].default_value = 0.0
     for key in ("Specular IOR Level", "Specular"):
         if key in bsdf.inputs:
-            bsdf.inputs[key].default_value = 0.05 if name == "Nose_Leather" else 0.10
+            bsdf.inputs[key].default_value = 0.04
     return mat
 
 
-def build_flat_pad(name, rx, rz, segments=24):
-    """A flat elliptical pad facing -Y (the muzzle front).
+def build_eye_lid(name, rx, ry, rz, material, segments=44, radial=8, r_out=1.16):
+    """A fur hood over the upper eye plus a thin rim around the rest.
 
-    A squashed sphere always renders as a shiny bead: its front normal varies
-    across the surface, so the key light draws a ring. A fan of flat triangles
-    with one -Y normal renders as an evenly dark nose pad.
+    Built in the eyeball's own *geometry* space (rx/ry/rz are the eye mesh's
+    max half extents, so the lid shares the eye node's non-uniform scale). The
+    hood's inner edge reaches almost to the top centre and fades out over ~0.6
+    of the eye radius (the ~14 px soft top gradient); the rim band is only 0.24
+    radius deep, giving the ~4 px feather around the lower edge. Vertices with
+    r > 1 dive back into the face so the hood has no floating outer border.
     """
-    verts = [(0.0, 0.0, 0.0)]
-    for i in range(segments):
-        a = 2.0 * math.pi * i / segments
-        verts.append((rx * math.cos(a), 0.0, rz * math.sin(a)))
+    verts = []
     faces = []
     for i in range(segments):
-        # Winding so the fan normal points +Y (out of the muzzle), not into it.
-        faces.append((0, (i + 1) % segments + 1, i + 1))
-    return new_mesh_obj(name, verts, faces)
+        a = 2.0 * math.pi * i / segments
+        up = max(0.0, math.sin(a))
+        r_in = max(0.02, 0.76 - 0.74 * (up ** 1.35))
+        for j in range(radial + 1):
+            t = j / radial
+            r = r_in + (r_out - r_in) * t
+            if r <= 1.0:
+                # +Y is the face: the hood sits proud of the eyeball
+                depth = math.sqrt(max(0.0, 1.0 - r * r)) + 0.040
+            else:
+                # dive back into the head: no floating outer border
+                depth = 0.040 - 2.60 * (r - 1.0)
+            verts.append((r * math.cos(a) * rx, depth * ry, r * math.sin(a) * rz))
+    strand = radial + 1
+    for i in range(segments):
+        i2 = (i + 1) % segments
+        for j in range(radial):
+            a0 = i * strand + j
+            a1 = a0 + 1
+            b0 = i2 * strand + j
+            b1 = b0 + 1
+            # angular then radial: the sheet's normal points +Y (out of the face)
+            faces.append((a0, b0, b1, a1))
+    ob = new_mesh_obj(name, verts, faces)
+    ob.data.materials.append(material)
+    log(f"eye lid {name}: {len(ob.data.polygons)} quads")
+    return ob
 
 
-def build_face_details(body, arm):
-    """Dark nose leather and inner-mouth slot.
+def build_eye_lids(eyes, arm):
+    """Two fur-overhang hoods, sharing each eye's node transform exactly.
 
-    The Stage 1 bake put the nose on the *albedo*, and at the close-up the
-    normal-map bump caught the key light so the nose rendered as the lightest
-    shape on the face (critic F1). These are two tiny bone-parented meshes with
-    dark, matte materials; the mouth slot can scale open during feeding.
+    The eye node scale is rest-space geometry scaling (the blink clips key it),
+    so the lid must copy the *node transform*, not read the posed world matrix:
+    the imported armature can already be posed, which would bake a head offset
+    into the lid and detach it from the bead.
     """
-    specs = [
-        ("Nose_Leather", 0.312, (0.024, 0.001, 0.015), "Nose_Leather", (0.025, 0.010, 0.006), 0.90),
-        ("Mouth_Inner", 0.276, (0.024, 0.001, 0.005), "Mouth_Inner", (0.010, 0.004, 0.003), 1.0),
-    ]
+    material = lid_material()
     out = []
-    for name, z, radii, mat_name, colour, rough in specs:
-        hit, loc, normal, _ = body.ray_cast(Vector((0.0, 1.2, z)), Vector((0.0, -1.0, 0.0)))
-        if not hit:
-            raise RuntimeError(f"face detail ray missed the body for {name}")
-        centre = loc + normal * (0.0035 if name == "Nose_Leather" else 0.0020)
-        ob = build_flat_pad(name, radii[0], radii[2])
-        ob.data.materials.append(face_material(mat_name, colour, rough))
-        attach_to_head(ob, arm, Matrix.Translation(centre))
-        log(f"face detail {name}: centre {tuple(round(v, 4) for v in centre)} radii {radii}")
-        out.append(ob)
+    for eye in eyes:
+        side = eye.name.rsplit("_", 1)[-1]
+        rx = max(abs(v.co.x) for v in eye.data.vertices)
+        ry = max(abs(v.co.y) for v in eye.data.vertices)
+        rz = max(abs(v.co.z) for v in eye.data.vertices)
+        lid = build_eye_lid(f"Eye_Lid_{side}", rx, ry, rz, material)
+        lid.parent = arm
+        lid.parent_type = "BONE"
+        lid.parent_bone = "Head"
+        lid.matrix_parent_inverse = Matrix.Identity(4)
+        lid.matrix_basis = eye.matrix_basis.copy()
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = lid
+        lid.select_set(True)
+        bpy.ops.object.shade_smooth()
+        out.append(lid)
     return out
 
 
@@ -661,7 +716,7 @@ def main():
     eyes = [objs[n] for n in ("Eye_L", "Eye_R") if n in objs]
     round_eyes(eyes)
     place_eyes(body, eyes, [], arm)
-    build_face_details(body, arm)
+    build_eye_lids(eyes, arm)
     unwrap(body)
 
     blend = os.path.join(WORK, "stage1_body.blend")

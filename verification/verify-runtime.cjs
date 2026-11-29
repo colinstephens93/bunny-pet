@@ -31,9 +31,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
 // The hero asset is pinned by content hash. a754a1d replaced the v1 model with
 // the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
 // mouth; same bones and clip names, 1,884 triangles). Stage 1/2 rebuilt it
-// (2609c6e, 30fe3aa, f2b5971) and the 2026-11-29 fix round changes the muzzle,
-// eyes and face bake only (same topology, bones, clips and budgets).
-const PINNED_GLB_SHA256 = '2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5';
+// (2609c6e, 30fe3aa, f2b5971), the 2026-11-29 fix round changed the muzzle,
+// eyes and face bake, and round 4 (2026-11-29) replaces the nose/mouth meshes
+// with a fur muzzle + eye-lid hoods (same bones, clips and budgets).
+const PINNED_GLB_SHA256 = 'c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893';
 
 // Rig/asset contract for the rebuilt GLB. The game binds bones by name, finds
 // the eyes by material and blinks by scaling Eye_L/Eye_R, and the fur shell
@@ -431,12 +432,12 @@ function strokePath(page, count = 600, kind = 'head') {
     },
   );
   check(
-    'Bunny totals exactly 71,488 tris (5,200 cage + 62,400 shells + 3,840 eyes + 24 nose + 24 mouth)',
-    bunnyStats.triangles === 71488,
-    { triangles: bunnyStats.triangles, expected: 71488 },
+    'Bunny totals exactly 72,848 tris (5,200 cage + 62,400 shells + 3,840 eyes + 1,408 lid hoods)',
+    bunnyStats.triangles === 72848,
+    { triangles: bunnyStats.triangles, expected: 72848 },
   );
   check(
-    'Bunny is 6 draws (opaque body + one merged shell + 2 eyes + nose + mouth)',
+    'Bunny is 6 draws (opaque body + one merged shell + 2 eyes + 2 fur lid hoods)',
     bunnyStats.draws === 6,
     { draws: bunnyStats.draws, expected: 6 },
   );

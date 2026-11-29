@@ -39,9 +39,17 @@ function easeOutCubic(t: number): number {
  * fragment addition on the existing material - no extra draw call, no extra
  * texture. (Geometric fringe is the Stage 2 shell pass and is deliberately not
  * present here.)
+ *
+ * Round 4 moves the muzzle's crisp detail here: the reference's Y philtrum and
+ * thin mouth line are drawn in bind-pose space, so they resolve at any zoom
+ * without a fourth texture (the muzzle's UV island is only ~21x32 texels).
  */
-function applyFurFinish(material: THREE.MeshStandardMaterial): void {
+function applyFurFinish(material: THREE.MeshStandardMaterial): Record<string, THREE.IUniform> {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uFaceMunch: { value: 0 },
+  };
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
     shader.uniforms.uFurRimColor = { value: new THREE.Color(0xffd2a4) };
     shader.uniforms.uFurRimStrength = { value: 0.06 };
     shader.uniforms.uFurGrain = { value: 0.055 };
@@ -63,6 +71,7 @@ vFacePos = position;`,
 uniform vec3 uFurRimColor;
 uniform float uFurRimStrength;
 uniform float uFurGrain;
+uniform float uFaceMunch;
 varying vec3 vFacePos;`,
       )
       .replace(
@@ -74,29 +83,165 @@ float furGrain = mix(g1, g2, 0.35);
 gl_FragColor.rgb += uFurRimColor * furRim * uFurRimStrength;
 gl_FragColor.rgb *= 1.0 - uFurGrain * 0.5 + uFurGrain * furGrain;
 
-// The reference's muzzle is a soft inverted Y: nose, philtrum, mouth.
-// The baked albedo carries the coarse shading, but the muzzle UV island is
-// only a few texels wide, so the crease is drawn here in bind-pose space
-// where it stays crisp at every zoom and costs no extra texture or draw.
-float faceFront = smoothstep(0.12, 0.20, -vFacePos.z);
-float phx = vFacePos.x / 0.0032;
-float philtrum = exp(-(phx * phx))
-  * smoothstep(0.278, 0.287, vFacePos.y)
-  * (1.0 - smoothstep(0.299, 0.308, vFacePos.y));
-float mouthZ = 0.274 + 0.004 * clamp(abs(vFacePos.x) / 0.040, 0.0, 1.0);
-float mdy = (vFacePos.y - mouthZ) / 0.0042;
-float mouthShadow = exp(-(mdy * mdy))
-  * (1.0 - smoothstep(0.030, 0.044, abs(vFacePos.x)));
-float nhx = vFacePos.x / 0.030;
-float nhy = (vFacePos.y - 0.312) / 0.026;
-float noseHalo = exp(-(nhx * nhx + nhy * nhy));
-float yShade = clamp(0.42 * philtrum + 0.22 * mouthShadow + 0.10 * noseHalo, 0.0, 1.0) * faceFront;
-gl_FragColor.rgb *= 1.0 - yShade;
+// ---------------------------------------------------------------- muzzle
+// The nose and mouth are fur now: no black button, no detached ellipse. Two
+// pad lobes are real geometry; the crisp part of the Y lives here, feathered
+// over 2-3 px so it can never read as an engraved line at 1:1.
+float faceFront = smoothstep(0.13, 0.21, -vFacePos.z);
+float fx = vFacePos.x;
+float fy = vFacePos.y;
+
+// pad/cheek AO boundary: a soft trough around the two lobes, kept off the
+// philtrum so the Y stays clean.
+float padRing = length(vec2(fx / 0.068, (fy - 0.296) / 0.052));
+float creaseDist = (padRing - 1.0) / 0.20;
+float crease = exp(-(creaseDist * creaseDist));
+crease *= smoothstep(0.262, 0.278, fy) * (1.0 - smoothstep(0.330, 0.346, fy));
+crease *= smoothstep(0.013, 0.033, abs(fx));
+
+// Y philtrum: vertical groove from the nose cleft down to the mouth line
+float phBand = smoothstep(0.276, 0.288, fy) * (1.0 - smoothstep(0.306, 0.322, fy));
+float phd = fx / 0.0044;
+float philtrum = exp(-(phd * phd)) * phBand;
+
+// nose cleft: a soft V at the top of the Y (fur-coloured, no leather button)
+float nvd = fx / 0.0075;
+float noseV = exp(-(nvd * nvd)) * smoothstep(0.303, 0.312, fy) * (1.0 - smoothstep(0.318, 0.328, fy));
+float nostd = (abs(fx) - 0.013) / 0.006;
+float nostril = exp(-(nostd * nostd)) * smoothstep(0.302, 0.310, fy) * (1.0 - smoothstep(0.316, 0.326, fy));
+
+// thin mouth line: curves up at the corners; opens and widens on Munch
+float mrx = clamp(abs(fx) / 0.028, 0.0, 1.0);
+float mouthY = 0.2695 + 0.0050 * pow(mrx, 1.7) - 0.007 * uFaceMunch;
+float mouthSigma = 0.0017 + 0.0024 * uFaceMunch;
+float mdy = (fy - mouthY) / mouthSigma;
+float mouth = exp(-(mdy * mdy)) * (1.0 - smoothstep(0.023, 0.032, abs(fx)));
+float lipd = (fy - (mouthY - 0.006)) / 0.0045;
+float lip = exp(-(lipd * lipd)) * (1.0 - smoothstep(0.024, 0.036, abs(fx)));
+float noseHd = length(vec2(fx / 0.022, (fy - 0.313) / 0.018));
+float noseHalo = exp(-(noseHd * noseHd));
+
+float shade = (0.20 * crease + 0.40 * philtrum + 0.16 * noseV + 0.10 * nostril + 0.10 * lip + 0.06 * noseHalo) * faceFront;
+gl_FragColor.rgb *= 1.0 - shade;
+float lineMask = clamp(0.90 * mouth + 0.10 * philtrum, 0.0, 1.0) * faceFront;
+gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.105, 0.048, 0.026), lineMask);
+float lobeD = length(vec2((abs(fx) - 0.030) / 0.021, (fy - 0.293) / 0.019));
+float lobes = exp(-(lobeD * lobeD)) * faceFront;
+gl_FragColor.rgb *= 1.0 + 0.038 * lobes;
+
+// lower-lid shadow: seats each bead in its socket
+float exL = (fx + 0.118) / 0.030;
+float eyL = (fy - 0.444) / 0.024;
+float exR = (fx - 0.118) / 0.030;
+float eyR = (fy - 0.444) / 0.024;
+float socket = exp(-((exL * exL + eyL * eyL) * 1.4)) + exp(-((exR * exR + eyR * eyR) * 1.4));
+gl_FragColor.rgb *= 1.0 - 0.07 * socket * faceFront;
 #include <dithering_fragment>`,
       );
   };
   material.needsUpdate = true;
+  return uniforms;
 }
+
+/**
+ * Eye bead edge: a ~4 px feathered rim (in eye-local radius, which is ~0.2 of
+ * the bead radius) instead of the old 2 px hard oval. The upper hood itself is
+ * separate fur geometry (Eye_Lid_L/R); this only softens the bead into it.
+ */
+function setupEyeMaterial(material: THREE.MeshStandardMaterial, radius: number): void {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uEyeRadius: { value: Math.max(radius, 1e-4) },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vEyePos;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vEyePos = position;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uEyeRadius;
+varying vec3 vEyePos;`,
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `float eyeR = length(vEyePos.xy) / uEyeRadius;
+gl_FragColor.a *= 1.0 - smoothstep(0.78, 1.0, eyeR);
+float lidShade = smoothstep(0.30, 0.95, vEyePos.y / uEyeRadius) * 0.28;
+gl_FragColor.rgb *= 1.0 - lidShade;
+#include <dithering_fragment>`,
+      );
+  };
+  material.transparent = true;
+  material.depthWrite = true;
+  material.alphaTest = 0;
+  material.needsUpdate = true;
+}
+
+/**
+ * Fur-overhang lid hood. The geometry is built in eye geometry space, so the
+ * local radius (normalised by the eye's own radius) drives a soft alpha edge:
+ * wide on top (~0.6 of the eye radius, the reference's soft top gradient),
+ * narrow at the sides and bottom (~0.13, the ~4 px feather). The band is
+ * darkened toward its inner edge so it reads as an upper-lid shadow rather
+ * than a pasted-on rim.
+ */
+function setupLidMaterial(material: THREE.MeshStandardMaterial, radius: number): void {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uLidRadius: { value: Math.max(radius, 1e-4) },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vLidPos;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vLidPos = position;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uLidRadius;
+varying vec3 vLidPos;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+vec2 lidXY = vLidPos.xy / uLidRadius;
+float lidR = length(lidXY);
+float lidUp = lidR > 1e-4 ? clamp(lidXY.y / lidR, 0.0, 1.0) : 1.0;
+float lidStart = mix(0.80, 0.55, lidUp);
+float lidEnd = mix(0.99, 0.82, lidUp);
+float lidFeather = smoothstep(lidStart, lidEnd, lidR);
+diffuseColor.a *= lidFeather;
+diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(0.20, 0.90, lidFeather));
+float lidGrain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+diffuseColor.rgb *= 0.94 + 0.12 * lidGrain;`,
+      );
+  };
+  material.transparent = true;
+  material.depthWrite = false;
+  material.depthTest = true;
+  material.alphaTest = 0;
+  material.side = THREE.FrontSide;
+  material.needsUpdate = true;
+}
+
 
 /**
  * Stage 2 fur shells: one blended draw containing all twelve layers.
@@ -190,11 +335,11 @@ export class BunnyRig {
   private furMesh: THREE.Mesh | null = null;
   private furLayerStarts: number[] = [];
   private shellUniforms: Record<string, THREE.IUniform> | null = null;
+  private faceUniforms: Record<string, THREE.IUniform> | null = null;
   private shellLod = 12;
   private shellFade = 1;
   private jawRest: THREE.Quaternion | null = null;
-  private mouthInner: THREE.Mesh | null = null;
-  private readonly mouthInnerBaseScale = new THREE.Vector3(1, 1, 1);
+  private mouthAnchorLocal: THREE.Vector3 | null = null;
   private readonly highlights: { mesh: THREE.Mesh; eye: THREE.Mesh; offset: THREE.Vector3; base: THREE.Vector3 }[] = [];
   private readonly earBones: Record<string, THREE.Bone> = {};
   private readonly touched: THREE.Bone[] = [];
@@ -252,6 +397,11 @@ export class BunnyRig {
     }
     this.head = this.bones.get('Head')!;
     this.jawRest = this.bones.get('Jaw')!.quaternion.clone();
+    // The muzzle is shader-drawn now, so the feeding anchor is a point in the
+    // head bone's rest-local space (it tracks Head lean/dip/scale).
+    this.group.updateMatrixWorld(true);
+    const mouthWorld = this.model.localToWorld(new THREE.Vector3(0, 0.278, -0.243));
+    this.mouthAnchorLocal = this.head.worldToLocal(mouthWorld.clone());
 
     this.touched.push(
       this.bones.get('Spine')!,
@@ -263,6 +413,19 @@ export class BunnyRig {
       this.basePose.set(bone, { q: bone.quaternion.clone(), s: bone.scale.clone() });
     }
 
+    const seenMaterials = new Set<THREE.Material>();
+    // One shared radius for the eye bead and its lid: both are authored in the
+    // eyeball's geometry space, so the shaders normalise by it.
+    let eyeLocalRadius = 0;
+    scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if ((material as THREE.Material | undefined)?.name !== 'Eye_Black') return;
+      mesh.geometry.computeBoundingSphere();
+      eyeLocalRadius = Math.max(eyeLocalRadius, mesh.geometry.boundingSphere?.radius ?? 0);
+    });
+    if (eyeLocalRadius <= 0) eyeLocalRadius = 0.0352;
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -270,20 +433,28 @@ export class BunnyRig {
       mesh.receiveShadow = true;
       const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
       const name = material?.name ?? '';
-      if (mesh.name === 'Mouth_Inner') {
-        this.mouthInner = mesh;
-        this.mouthInnerBaseScale.copy(mesh.scale);
-        mesh.castShadow = false;
-      } else if (mesh.name === 'Nose_Leather') {
-        mesh.castShadow = false;
-      }
       if (name === 'Eye_Black') {
         this.eyeBlacks.push(mesh);
         this.eyeBlackBase.push(mesh.scale.clone());
         mesh.castShadow = false;
+        mesh.renderOrder = 1; // before the lid hood, after the opaque body
+        if (!seenMaterials.has(material)) {
+          setupEyeMaterial(material as THREE.MeshStandardMaterial, eyeLocalRadius);
+          seenMaterials.add(material);
+        }
       } else if (name === 'Eye_Highlight') {
         highlightMeshes.push(mesh);
         mesh.castShadow = false;
+      } else if (name === 'Lid_Fur') {
+        // Fur-overhang hood: a real mesh (so the rim catches light) with a
+        // transparent feathered inner edge; never in the shadow pass.
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.renderOrder = 3;
+        if (!seenMaterials.has(material)) {
+          setupLidMaterial(material as THREE.MeshStandardMaterial, eyeLocalRadius);
+          seenMaterials.add(material);
+        }
       } else if (name === 'Fur_Shell') {
         // Stage 2's blended shell pass must never enter the shadow map; only
         // the opaque base body casts. Wired now so the flag is already right.
@@ -300,7 +471,7 @@ export class BunnyRig {
         mesh.castShadow = false;
       } else {
         mesh.castShadow = true;
-        if (name === 'Fur_Coat') applyFurFinish(material as THREE.MeshStandardMaterial);
+        if (name === 'Fur_Coat') this.faceUniforms = applyFurFinish(material as THREE.MeshStandardMaterial);
       }
     });
 
@@ -553,11 +724,11 @@ export class BunnyRig {
     return this.shellLod;
   }
 
-  /** World position of the inner-mouth slot, for the feeding anchor. */
+  /** World position of the muzzle centre, for the feeding anchor. */
   getMouthWorld(): THREE.Vector3 | null {
-    if (!this.mouthInner) return null;
-    this.mouthInner.updateWorldMatrix(true, false);
-    return new THREE.Vector3().setFromMatrixPosition(this.mouthInner.matrixWorld);
+    if (!this.mouthAnchorLocal) return null;
+    this.head.updateWorldMatrix(true, false);
+    return this.head.localToWorld(this.mouthAnchorLocal.clone());
   }
 
   getClipState(): ClipState[] {
@@ -738,6 +909,7 @@ export class BunnyRig {
     // track folds the muzzle into the head, so the clip's jaw track stays
     // stripped and this procedural open/close is small and rest-relative.
     const munch = THREE.MathUtils.clamp(state.munch, 0, 1);
+    if (this.faceUniforms) this.faceUniforms.uFaceMunch.value = munch;
     const jaw = this.bones.get('Jaw');
     if (jaw && this.jawRest) {
       jaw.quaternion.copy(this.jawRest);
@@ -750,16 +922,6 @@ export class BunnyRig {
     head.scale.x *= 1 + 0.030 * munch;
     head.scale.z *= 1 + 0.030 * munch;
     head.rotation.x += munch * 0.14;
-    if (this.mouthInner) {
-      // A real opening at the lips: the dark inner-mouth slot widens as the
-      // jaw opens, so a feeding bite is visible even at gameplay distance.
-      const s = 1 + munch * 0.85;
-      this.mouthInner.scale.set(
-        this.mouthInnerBaseScale.x * s,
-        this.mouthInnerBaseScale.y,
-        this.mouthInnerBaseScale.z * (1 + munch * 0.35),
-      );
-    }
     head.rotation.z += THREE.MathUtils.clamp(state.headLean, -1, 1) * 0.085;
     head.rotation.x += THREE.MathUtils.clamp(state.headDip, 0, 1) * 0.055;
     head.rotation.y += THREE.MathUtils.clamp(state.strokeSide, -1, 1) * 0.03 * (state.region === 'head' || state.region === 'ears' ? 1 : 0);

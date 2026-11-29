@@ -409,11 +409,8 @@ def main():
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("BunnyBody"))
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     eyes = [o for o in bpy.data.objects if o.name in ("Eye_L", "Eye_R")]
-    for ob in bpy.data.objects:
-        if ob.type == "MESH" and ob.name.startswith("Nose") and ob.name != "Nose_Leather":
-            ob.name = "Nose_Leather"
-    face_details = [o for o in bpy.data.objects if o.name in ("Nose_Leather", "Mouth_Inner")]
-    log(f"body {body.name} tris={len(body.data.polygons)} eyes={[e.name for e in eyes]} face={[f.name for f in face_details]}")
+    lids = [o for o in bpy.data.objects if o.name.startswith("Eye_Lid")]
+    log(f"body {body.name} tris={len(body.data.polygons)} eyes={[e.name for e in eyes]} lids={[l.name for l in lids]}")
 
     # ---- AO folded into the albedo ---------------------------------------
     ao = bake_ao(body)
@@ -457,19 +454,21 @@ def main():
 
     # ---- export ----------------------------------------------------------
     bpy.ops.object.select_all(action="DESELECT")
-    for ob in [body, fur, arm, *eyes, *face_details]:
+    for ob in [body, fur, arm, *eyes, *lids]:
         ob.select_set(True)
     bpy.context.view_layer.objects.active = arm
     export(OUT_GLB)
 
     total_tris = 0
-    for ob in [body, fur, *eyes, *face_details]:
+    for ob in [body, fur, *eyes, *lids]:
         ob.data.calc_loop_triangles()
         total_tris += len(ob.data.loop_triangles)
     report = {
         "body_tris": len(body.data.polygons),
         "shell_layers": 12,
         "shell_tris": len(fur.data.loop_triangles),
+        "eye_tris": sum(len(e.data.loop_triangles) for e in eyes),
+        "lid_tris": sum(len(l.data.loop_triangles) for l in lids),
         "total_tris": total_tris,
         "skin": skin_info,
         "actions_stashed": stashed,
