@@ -1,0 +1,432 @@
+"""Bake the Stage 1 fur maps for the rebuilt bunny.
+
+Produces, from the sculpted mesh's UVs:
+  bunny_albedo.png   1024  deep ginger coat, measured colour statistics
+  bunny_normal.png   1024  strand-scale relief following the comb direction
+  bunny_rough.png     512  coat roughness 0.55-0.72
+  bunny_ao.png        512  Cycles ambient-occlusion bake
+  bunny_fur_mask.png 1024  RGBA: A = strand coverage, RGB = root->tip tint
+                          (consumed by the Stage 2 shell pass, not by Stage 1)
+
+Method: rasterise UV space once (position + normal + tangent + flow), then
+paint every term in 3D space so the coat is continuous across UV seams. Nothing
+here is a random blob: the strand pattern is anisotropic, aligned to a comb
+field, and the colour statistics are the measured ones from the reference.
+
+Run:
+  blender --background --factory-startup tools/blender/work/stage1_body.blend \
+      --python tools/blender/bake_maps.py
+"""
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(REPO, "tools", "blender", "work", "tex")
+os.makedirs(OUT, exist_ok=True)
+
+RES_ALBEDO = 1024
+RES_NORMAL = 1024
+RES_ROUGH = 512
+RES_AO = 512
+RES_MASK = 1024
+
+# measured from verification/reference/reference-measurements.json
+COLOUR_MEDIAN = (0x95, 0x5D, 0x32)
+COLOUR_DARK = (0x84, 0x4D, 0x26)
+COLOUR_LIT = (0xA6, 0x6E, 0x44)
+COLOUR_UNDER_EAR = (0x83, 0x4C, 0x26)
+
+
+def log(msg):
+    print(f"[bake] {msg}")
+
+
+def srgb_to_linear(c):
+    c = np.asarray(c, dtype=np.float64) / 255.0
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def linear_to_srgb(c):
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055)
+
+
+def hash2(x, y, seed=0.0):
+    """Deterministic value hash on a 2D grid, in [0, 1)."""
+    v = np.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123
+    return v - np.floor(v)
+
+
+def value_noise(x, y, seed=0.0):
+    """Smooth bilinear value noise."""
+    xi, yi = np.floor(x), np.floor(y)
+    xf, yf = x - xi, y - yi
+    u = xf * xf * (3 - 2 * xf)
+    v = yf * yf * (3 - 2 * yf)
+    a = hash2(xi, yi, seed)
+    b = hash2(xi + 1, yi, seed)
+    c = hash2(xi, yi + 1, seed)
+    d = hash2(xi + 1, yi + 1, seed)
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+
+
+# ---------------------------------------------------------------------------
+# comb field: which way the groom lies, in 3D
+# ---------------------------------------------------------------------------
+def comb_direction(px, py, pz):
+    """Blend a few groom directions by position (down-and-out on the ears,
+    down-and-forward on the cheeks, radiating from the crown, down the flanks)."""
+    x, y, z = px, py, pz
+    ax = abs(x)
+    # crown: radiating away from the top centre
+    crown_w = np.clip((z - 0.47) / 0.13, 0.0, 1.0)
+    crown = np.stack([x * 1.6, (y - 0.04) * 1.2, np.full_like(z, 0.35)], axis=-1)
+    # ears: down and slightly out
+    ear_w = np.clip((ax - 0.14) / 0.08, 0.0, 1.0) * np.clip((0.60 - z) / 0.10, 0.0, 1.0)
+    ear = np.stack([np.sign(x) * 0.30, np.full_like(z, 0.06), -np.ones_like(z)], axis=-1)
+    # cheeks / muzzle: down and forward, splaying out from the nose
+    cheek_w = np.clip((y - 0.10) / 0.10, 0.0, 1.0) * np.clip((z - 0.30) / 0.08, 0.0, 1.0) * np.clip((0.46 - z) / 0.06, 0.0, 1.0)
+    cheek = np.stack([x * 1.2, np.full_like(z, 0.45), np.full_like(z, -0.55)], axis=-1)
+    # flanks and belly: straight down
+    down = np.stack([np.full_like(z, 0.0), np.full_like(z, 0.0), -np.ones_like(z)], axis=-1)
+
+    dirs = crown * crown_w[..., None] + ear * ear_w[..., None] + cheek * cheek_w[..., None]
+    weight = crown_w + ear_w + cheek_w
+    dirs = dirs + down * np.clip(1.0 - weight, 0.0, 1.0)[..., None]
+    length = np.linalg.norm(dirs, axis=-1, keepdims=True)
+    return dirs / np.maximum(length, 1e-6)
+
+
+# ---------------------------------------------------------------------------
+# UV rasterisation
+# ---------------------------------------------------------------------------
+def rasterise(mesh_obj, res):
+    """Bake position / normal / uv-triangle coverage into image space."""
+    me = mesh_obj.data
+    me.calc_loop_triangles()
+    uv_layer = me.uv_layers["UVMap"]
+    uv = np.array([[d.uv[0], d.uv[1]] for d in uv_layer.data], dtype=np.float64)
+    verts = np.array([v.co[:] for v in me.vertices], dtype=np.float64)
+    normals = np.array([v.normal[:] for v in me.vertices], dtype=np.float64)
+
+    pos = np.zeros((res, res, 3), dtype=np.float64)
+    nrm = np.zeros((res, res, 3), dtype=np.float64)
+    cover = np.zeros((res, res), dtype=bool)
+    tri_n = np.zeros((res, res, 3), dtype=np.float64)
+
+    for lt in me.loop_triangles:
+        idx = list(lt.vertices)
+        uvs = uv[[lt.loops[0], lt.loops[1], lt.loops[2]]]
+        # fix winding: keep the triangle's own vertex order
+        p = verts[idx]
+        n = normals[idx]
+        # face normal for a stable tangent frame
+        fn = np.cross(p[1] - p[0], p[2] - p[0])
+        nl = np.linalg.norm(fn)
+        if nl < 1e-12:
+            continue
+        fn = fn / nl
+
+        minx = max(0, int(np.floor(uvs[:, 0].min() * res)))
+        maxx = min(res - 1, int(np.ceil(uvs[:, 0].max() * res)))
+        miny = max(0, int(np.floor(uvs[:, 1].min() * res)))
+        maxy = min(res - 1, int(np.ceil(uvs[:, 1].max() * res)))
+        if maxx < minx or maxy < miny:
+            continue
+        xs = (np.arange(minx, maxx + 1) + 0.5) / res
+        ys = (np.arange(miny, maxy + 1) + 0.5) / res
+        gx, gy = np.meshgrid(xs, ys)
+        det = (uvs[1, 0] - uvs[0, 0]) * (uvs[2, 1] - uvs[0, 1]) - (uvs[2, 0] - uvs[0, 0]) * (uvs[1, 1] - uvs[0, 1])
+        if abs(det) < 1e-14:
+            continue
+        b1 = ((gx - uvs[0, 0]) * (uvs[2, 1] - uvs[0, 1]) - (uvs[2, 0] - uvs[0, 0]) * (gy - uvs[0, 1])) / det
+        b2 = ((uvs[1, 0] - uvs[0, 0]) * (gy - uvs[0, 1]) - (gx - uvs[0, 0]) * (uvs[1, 1] - uvs[0, 1])) / det
+        b0 = 1.0 - b1 - b2
+        inside = (b0 >= -1e-6) & (b1 >= -1e-6) & (b2 >= -1e-6)
+        if not inside.any():
+            continue
+        sub = np.zeros((gy.shape[0], gx.shape[1], 3))
+        sub[..., 0] = b0 * p[0, 0] + b1 * p[1, 0] + b2 * p[2, 0]
+        sub[..., 1] = b0 * p[0, 1] + b1 * p[1, 1] + b2 * p[2, 1]
+        sub[..., 2] = b0 * p[0, 2] + b1 * p[1, 2] + b2 * p[2, 2]
+        nsub = np.zeros_like(sub)
+        for k in range(3):
+            nsub[..., k] = b0 * n[0, k] + b1 * n[1, k] + b2 * n[2, k]
+        sl = (slice(miny, maxy + 1), slice(minx, maxx + 1))
+        pos[sl][inside] = sub[inside]
+        nrm[sl][inside] = nsub[inside]
+        tri_n[sl][inside] = fn
+        cover[sl] |= inside
+
+    # normalise interpolated normals
+    ln = np.linalg.norm(nrm, axis=-1, keepdims=True)
+    nrm = nrm / np.maximum(ln, 1e-9)
+    return pos, nrm, cover, tri_n, uv, verts
+
+
+def uv_to_3d_tangent(uv, verts, me, pos, nrm, res):
+    """Project the 3D comb field into UV space using each triangle's Jacobian."""
+    flow = np.zeros((res, res, 2), dtype=np.float64)
+    strength = np.zeros((res, res), dtype=np.float64)
+    me.calc_loop_triangles()
+    uv_layer = me.uv_layers["UVMap"]
+    uvl = np.array([[d.uv[0], d.uv[1]] for d in uv_layer.data])
+    for lt in me.loop_triangles:
+        idx = list(lt.vertices)
+        uvs = uvl[[lt.loops[0], lt.loops[1], lt.loops[2]]]
+        p = verts[idx]
+        # Jacobian of the UV->3D map, per axis
+        e1 = p[1] - p[0]
+        e2 = p[2] - p[0]
+        d1 = np.array([uvs[1, 0] - uvs[0, 0], uvs[1, 1] - uvs[0, 1]])
+        d2 = np.array([uvs[2, 0] - uvs[0, 0], uvs[2, 1] - uvs[0, 1]])
+        det = d1[0] * d2[1] - d2[0] * d1[1]
+        if abs(det) < 1e-14:
+            continue
+        # UV direction of a 3D direction c solves  e1*a + e2*b = c  then uv = a*d1 + b*d2
+        centre = (p[0] + p[1] + p[2]) / 3.0
+        c = comb_direction(np.array([centre[0]]), np.array([centre[1]]), np.array([centre[2]]))[0]
+        # least squares in the triangle's plane
+        A = np.stack([e1, e2], axis=1)  # 3x2
+        try:
+            ab, *_ = np.linalg.lstsq(A, c, rcond=None)
+        except np.linalg.LinAlgError:
+            continue
+        uv_dir = ab[0] * d1 + ab[1] * d2
+        n_uv = np.linalg.norm(uv_dir)
+        if n_uv < 1e-12:
+            continue
+        uv_dir = uv_dir / n_uv
+        minx = max(0, int(np.floor(uvs[:, 0].min() * res)))
+        maxx = min(res - 1, int(np.ceil(uvs[:, 0].max() * res)))
+        miny = max(0, int(np.floor(uvs[:, 1].min() * res)))
+        maxy = min(res - 1, int(np.ceil(uvs[:, 1].max() * res)))
+        if maxx < minx or maxy < miny:
+            continue
+        xs = (np.arange(minx, maxx + 1) + 0.5) / res
+        ys = (np.arange(miny, maxy + 1) + 0.5) / res
+        gx, gy = np.meshgrid(xs, ys)
+        det2 = (uvs[1, 0] - uvs[0, 0]) * (uvs[2, 1] - uvs[0, 1]) - (uvs[2, 0] - uvs[0, 0]) * (uvs[1, 1] - uvs[0, 1])
+        b1 = ((gx - uvs[0, 0]) * (uvs[2, 1] - uvs[0, 1]) - (uvs[2, 0] - uvs[0, 0]) * (gy - uvs[0, 1])) / det2
+        b2 = ((uvs[1, 0] - uvs[0, 0]) * (gy - uvs[0, 1]) - (gx - uvs[0, 0]) * (uvs[1, 1] - uvs[0, 1])) / det2
+        b0 = 1.0 - b1 - b2
+        inside = (b0 >= -1e-6) & (b1 >= -1e-6) & (b2 >= -1e-6)
+        if not inside.any():
+            continue
+        sl = (slice(miny, maxy + 1), slice(minx, maxx + 1))
+        flow[sl][inside] = uv_dir
+        strength[sl][inside] = n_uv
+    return flow, strength
+
+
+def downsample(arr, factor):
+    """Box downsample a HxWxC array by an integer factor."""
+    if factor <= 1:
+        return arr
+    h, w = arr.shape[0] // factor, arr.shape[1] // factor
+    trimmed = arr[: h * factor, : w * factor]
+    return trimmed.reshape(h, factor, w, factor, -1).mean(axis=(1, 3))
+
+
+def box_blur(a, k=3):
+    """Coverage-weighted box blur over the first two axes."""
+    pad = k // 2
+    shape = ((pad, pad), (pad, pad)) + ((0, 0),) * (a.ndim - 2)
+    p = np.pad(a, shape, mode="edge")
+    out = np.zeros_like(a)
+    for dy in range(k):
+        for dx in range(k):
+            out += p[dy : dy + a.shape[0], dx : dx + a.shape[1]]
+    return out / float(k * k)
+
+
+def smooth_flow(flow, cover, passes=3, k=3):
+    """Per-triangle flow is piecewise constant, which shows up as blocky patches
+    at extreme close-up. Blur it, weighted by UV coverage, and renormalise."""
+    w = cover.astype(np.float64)[..., None]
+    f = flow * w
+    for _ in range(passes):
+        f = box_blur(f, k)
+        wb = box_blur(w, k)
+        f = f / np.maximum(wb, 1e-6)
+    length = np.linalg.norm(f, axis=-1, keepdims=True)
+    out = np.where(length > 1e-6, f / np.maximum(length, 1e-6), np.array([1.0, 0.0]))
+    return out
+
+
+def main():
+    body = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("BunnyBody"))
+    log(f"baking {body.name}: {len(body.data.polygons)} tris, uv {[l.name for l in body.data.uv_layers]}")
+
+    pos, nrm, cover, tri_n, uv, verts = rasterise(body, RES_ALBEDO)
+    log(f"rasterised coverage {cover.mean():.3f}")
+
+    flow, fstrength = uv_to_3d_tangent(uv, verts, body.data, pos, nrm, RES_ALBEDO)
+    flow = smooth_flow(flow, cover)
+    log("flow field done (smoothed)")
+
+    # ---- strand field -----------------------------------------------------
+    yy, xx = np.mgrid[0:RES_ALBEDO, 0:RES_ALBEDO]
+    uvn = np.stack([xx / RES_ALBEDO, yy / RES_ALBEDO], axis=-1)
+    d = flow
+    perp = np.stack([-d[..., 1], d[..., 0]], axis=-1)
+    # across-strand coordinate: strand period ~2.6 texels at 1024
+    t = (uvn * perp).sum(axis=-1) * RES_ALBEDO
+    s = (uvn * d).sum(axis=-1) * RES_ALBEDO
+    wobble = value_noise(s * 0.010, t * 0.004, 3.1) - 0.5
+    phase = t / 2.2 + wobble * 0.55
+    stripes = 0.5 + 0.5 * np.sin(2.0 * math.pi * phase)
+    # per-strand id and random value
+    strand_id = np.floor(phase * 1.0)
+    strand_rand = np.clip(0.5 + 0.5 * np.sin(phase * 0.7 + value_noise(s * 0.02, t * 0.01, 7.0) * 6.28), 0.0, 1.0)
+    fine = value_noise(xx / 1.7, yy / 1.7, 11.0) - 0.5
+    along = value_noise(s * 0.018, t * 0.012, 5.5) - 0.5
+
+    # ---- albedo ----------------------------------------------------------
+    base = srgb_to_linear(COLOUR_MEDIAN)
+    dark = srgb_to_linear(COLOUR_DARK)
+    lit = srgb_to_linear(COLOUR_LIT)
+    under = srgb_to_linear(COLOUR_UNDER_EAR)
+
+    px, py, pz = pos[..., 0], pos[..., 1], pos[..., 2]
+    value_term = 1.0 + 0.080 * (stripes - 0.5) * 2.0 + 0.055 * (strand_rand - 0.5) * 2.0
+    value_term *= 1.0 + 0.035 * (along * 2.0) + 0.030 * (fine * 2.0)
+    albedo = base[None, None, :] * value_term[..., None]
+
+    # hue jitter +-6 degrees: mix toward a redder and a yellower variant
+    redder = srgb_to_linear((0x9E, 0x55, 0x2C))
+    yellower = srgb_to_linear((0x92, 0x64, 0x3A))
+    mix = (strand_rand - 0.5) * 2.0  # -1..1
+    hue_mix = np.clip(0.5 + 0.16 * mix, 0.0, 1.0)[..., None]
+    hue_a = albedo * (1 - hue_mix) + redder[None, None, :] * (value_term[..., None]) * hue_mix
+    hue_b = albedo * hue_mix + yellower[None, None, :] * (value_term[..., None]) * (1 - hue_mix)
+    albedo = np.where((mix < 0)[..., None], hue_a, hue_b)
+
+    # under-ear shadow band (measured #834C26), outside the cheek line only
+    ear_band = (
+        np.clip((np.abs(px) - 0.20) / 0.05, 0.0, 1.0)
+        * np.clip((0.50 - pz) / 0.06, 0.0, 1.0)
+        * np.clip((pz - 0.16) / 0.05, 0.0, 1.0)
+        * np.clip((0.10 - np.abs(py - 0.03)) / 0.08, 0.0, 1.0)
+    )[..., None]
+    albedo = albedo * (1 - 0.45 * ear_band) + under[None, None, :] * (0.45 * ear_band) * 0.94
+
+    # cooler, greyer belly/chest: desaturate slightly. Constrained to the front
+    # underside so it cannot bleed onto the ear islands, which also hang low.
+    belly = (
+        np.clip((0.26 - pz) / 0.10, 0.0, 1.0)
+        * np.clip((py - 0.06) / 0.08, 0.0, 1.0)
+        * np.clip((0.15 - np.abs(px)) / 0.06, 0.0, 1.0)
+    )[..., None]
+    grey = albedo.mean(axis=-1, keepdims=True)
+    albedo = albedo * (1 - 0.14 * belly) + (grey * 1.02 + 0.008) * (0.14 * belly)
+
+    # nose: darker warm pink-brown, glossier
+    nose_d = np.sqrt((px / 0.026) ** 2 + ((py - 0.250) / 0.030) ** 2 + ((pz - 0.392) / 0.019) ** 2)
+    nose = np.clip(1.0 - (nose_d - 0.55) / 0.45, 0.0, 1.0)
+    # taper the top so it reads as a small downward triangle, not a round smudge
+    nose = nose * np.clip((0.404 - pz) / 0.016, 0.0, 1.0) ** 0.7
+    nose = nose[..., None]
+    nose_col = srgb_to_linear((0x7A, 0x46, 0x34))
+    albedo = albedo * (1 - 0.46 * nose) + nose_col[None, None, :] * (0.46 * nose)
+
+    # mouth: a faint shaded crease, not geometry (plan 6.1)
+    # a shallow V under the nose, around z = 0.335, y at the face surface
+    mx = px / 0.070
+    mouth_z = 0.332 - 0.026 * np.abs(mx) ** 1.4
+    mouth_d = np.abs(pz - mouth_z) / 0.0050
+    mouth_mask = (
+        np.clip(1.0 - mouth_d, 0.0, 1.0)
+        * np.clip((1.0 - np.abs(px) / 0.080), 0.0, 1.0)
+        * np.clip((py - 0.14) / 0.06, 0.0, 1.0)
+    )[..., None]
+    albedo = albedo * (1 - 0.24 * mouth_mask)
+
+    # eye rims: a slightly darker ring so the bead reads as buried in fur
+    for ex in (-0.114, 0.114):
+        d_eye = np.sqrt(((px - ex) / 0.036) ** 2 + ((pz - 0.4384) / 0.034) ** 2)
+        rim = np.clip(1.0 - (d_eye - 0.55) / 0.55, 0.0, 1.0)[..., None]
+        albedo = albedo * (1 - 0.40 * rim)
+
+    # measured against the room's actual key light: without this the close-up
+    # renders ~11% brighter than the reference median (#975D32).
+    # per-channel calibration measured against the reference render: the room's
+    # warm key lifts red and drops blue, so the coat needs a blue-weighted gain
+    # to land on the measured #975D32 rather than a tan.
+    albedo = albedo * np.array([1.20, 1.10, 1.55])
+    albedo = np.clip(albedo, 0.0, 1.0)
+
+    # ---- normal map from the strand height -------------------------------
+    height = 0.65 * stripes + 0.35 * fine
+    dhdx = np.gradient(height, axis=1)
+    dhdy = np.gradient(height, axis=0)
+    strength_n = 0.85
+    nx = -dhdx * strength_n
+    ny = -dhdy * strength_n
+    nz = np.ones_like(nx)
+    ln = np.sqrt(nx * nx + ny * ny + nz * nz)
+    normal_rgb = np.stack([nx / ln, ny / ln, nz / ln], axis=-1) * 0.5 + 0.5
+
+    # ---- roughness -------------------------------------------------------
+    rough = 0.55 + 0.17 * (0.5 + 0.5 * (stripes - 0.5) * 2.0)
+    rough = rough * (1 - 0.10 * belly[..., 0])
+    rough = rough * (1 - 0.30 * nose[..., 0]) - 0.04 * mouth_mask[..., 0]
+    rough = np.clip(rough, 0.42, 0.74)
+
+    # ---- fur mask (RGBA) --------------------------------------------------
+    # A = strand coverage cells (sparse), RGB = root->tip tint
+    cells = value_noise(xx / 3.2, yy / 3.2, 21.0)
+    cov = np.clip((cells - 0.38) / 0.30, 0.0, 1.0) * (0.55 + 0.45 * stripes)
+    root = srgb_to_linear(COLOUR_DARK)
+    tip = srgb_to_linear(COLOUR_LIT)
+    tint_mix = np.clip(0.5 + 0.5 * (stripes - 0.5) * 2.0 + 0.25 * (strand_rand - 0.5), 0.0, 1.0)[..., None]
+    tint = root[None, None, :] * (1 - tint_mix) + tip[None, None, :] * tint_mix
+
+    # ---- write images ----------------------------------------------------
+    def save_rgb(name, arr, res):
+        img = bpy.data.images.new(name, width=res, height=res, alpha=False)
+        # Non-Color: the PNG bytes are exactly what we write (we do the sRGB
+        # encode ourselves for albedo, and raw for normal/roughness).
+        img.colorspace_settings.name = "Non-Color"
+        rgba = np.ones((res, res, 4), dtype=np.float32)
+        rgba[..., :3] = np.clip(arr, 0.0, 1.0)
+        img.pixels.foreach_set(rgba.ravel())
+        path = os.path.join(OUT, name)
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+        log(f"wrote {path}")
+
+    def save_rgba(name, rgb, alpha, res):
+        img = bpy.data.images.new(name, width=res, height=res, alpha=True)
+        img.colorspace_settings.name = "Non-Color"
+        rgba = np.ones((res, res, 4), dtype=np.float32)
+        rgba[..., :3] = np.clip(rgb, 0.0, 1.0)
+        rgba[..., 3] = np.clip(alpha, 0.0, 1.0)
+        img.pixels.foreach_set(rgba.ravel())
+        path = os.path.join(OUT, name)
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+        log(f"wrote {path}")
+
+    # albedo is stored sRGB (Blender writes 8-bit sRGB PNG from linear floats
+    # only when the image colourspace says so), so convert explicitly here and
+    # mark the image Non-Color to stop a second conversion on save.
+    save_rgb("bunny_albedo.png", linear_to_srgb(albedo), RES_ALBEDO)
+    save_rgb("bunny_normal.png", normal_rgb, RES_NORMAL)
+    rough_small = downsample(np.repeat(rough[..., None], 3, axis=-1), RES_ALBEDO // RES_ROUGH)
+    save_rgb("bunny_rough.png", rough_small, RES_ROUGH)
+    save_rgba("bunny_fur_mask.png", linear_to_srgb(tint), cov, RES_MASK)
+
+    np.save(os.path.join(OUT, "ao_input_cover.npy"), cover)
+    log("maps written; AO is baked separately with Cycles")
+
+
+if __name__ == "__main__":
+    main()

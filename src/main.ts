@@ -117,6 +117,16 @@ interface MeltHooks {
   setPaused: (paused: boolean) => void;
   step: (seconds: number) => void;
   setAccessory: (name: 'bow' | 'hat', on: boolean) => void;
+  /** Flat colour behind the bunny, for the silhouette/fringe measurement. */
+  setBackground: (hex: string | null) => void;
+  /** Hide every room mesh (walls, rug, cushion, props) but keep the bunny. */
+  setRoomVisible: (visible: boolean) => void;
+  /** Bone, clip and node names actually present in the loaded GLB. */
+  getRig: () => { bones: string[]; clips: string[]; nodes: string[]; materials: string[] };
+  /** World-space position of each ear tip bone (floor-intersection checks). */
+  getEarTips: () => [number, number, number][];
+  /** Per-mesh triangle/draw cost of the hero bunny. */
+  getBunnyStats: () => { triangles: number; draws: number; meshes: number; materials: string[]; textureBytes: number };
   getStats: () => { calls: number; triangles: number; dpr: number; size: [number, number] };
   getSceneStats: () => {
     triangles: number;
@@ -170,6 +180,7 @@ class Game {
   private bunny: BunnyRig | null = null;
   private bowMesh: THREE.Mesh | null = null;
   private hatMesh: THREE.Mesh | null = null;
+  private baseBackground: THREE.Color | THREE.Texture | null = null;
   private readonly foodMeshes = new Map<FoodType, THREE.Mesh>();
   private readonly raycaster = new THREE.Raycaster();
   private readonly time = { value: 0 };
@@ -235,6 +246,7 @@ class Game {
 
     this.scene.background = new THREE.Color(0xe8d6bf);
     this.scene.fog = new THREE.FogExp2(0xe8d6bf, 0.03);
+    this.baseBackground = this.scene.background;
 
     this.cameraRig = new CameraRig(window.innerWidth / window.innerHeight);
     this.cameraRig.snap();
@@ -1009,6 +1021,31 @@ class Game {
         this.render();
       },
       setAccessory: (name: 'bow' | 'hat', on: boolean) => this.setAccessory(name, on),
+      setBackground: (hex: string | null) => {
+        if (hex === null) {
+          this.scene.background = this.baseBackground;
+        } else {
+          this.scene.background = new THREE.Color(hex);
+        }
+        this.render();
+      },
+      setRoomVisible: (visible: boolean) => {
+        const bunnyGroup = this.bunny?.group ?? null;
+        for (const child of this.scene.children) {
+          if (child === bunnyGroup) continue;
+          if ((child as THREE.Light).isLight) continue;
+          child.visible = visible;
+        }
+        this.render();
+      },
+      getRig: () => ({
+        bones: this.bunny?.getBoneNames() ?? [],
+        clips: this.bunny?.getClipNames() ?? [],
+        nodes: this.bunny?.getNodeNames() ?? [],
+        materials: this.bunny?.getMaterialNames() ?? [],
+      }),
+      getEarTips: () => this.bunny?.getEarTipWorld() ?? [],
+      getBunnyStats: () => this.bunny?.getStats() ?? { triangles: 0, draws: 0, meshes: 0, materials: [], textureBytes: 0 },
       getStats: () => ({
         calls: this.renderer.info.render.calls,
         triangles: this.renderer.info.render.triangles,

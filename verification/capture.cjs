@@ -258,6 +258,9 @@ async function recordClip(browser, name, durationMs, body) {
   await shot(page, 'desktop-face');
   await setView(page, 'room', true);
   await shot(page, 'desktop-room');
+  // Face-tight fur close-up: room visible, UI hidden, bunny centred.
+  await setView(page, 'faceTight', false);
+  await shot(page, 'desktop-facetight');
   // The melt loaf is useful evidence for the critic as a still too.
   await page.evaluate(() => {
     window.__melt.setShot('start');
@@ -291,6 +294,9 @@ async function recordClip(browser, name, durationMs, body) {
   await shot(p2, 'phone-face');
   await setView(p2, 'room', true);
   await shot(p2, 'phone-room');
+  // Face-tight fur close-up: room visible, UI hidden, bunny centred.
+  await setView(p2, 'faceTight', false);
+  await shot(p2, 'phone-facetight');
   await phone.close();
 
   // ---------- interaction clips ----------

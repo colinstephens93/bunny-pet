@@ -29,6 +29,40 @@ function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
 }
 
+/**
+ * Stage 1 "route 1" finish: baked PBR maps plus a grazing-angle fuzz rim.
+ *
+ * The baked maps carry the strand grain, colour variation and occlusion; the
+ * rim term is what stops the outline reading as a cut polyline. It is a single
+ * fragment addition on the existing material - no extra draw call, no extra
+ * texture. (Geometric fringe is the Stage 2 shell pass and is deliberately not
+ * present here.)
+ */
+function applyFurFinish(material: THREE.MeshStandardMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uFurRimColor = { value: new THREE.Color(0xffd2a4) };
+    shader.uniforms.uFurRimStrength = { value: 0.12 };
+    shader.uniforms.uFurGrain = { value: 0.02 };
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform vec3 uFurRimColor;
+uniform float uFurRimStrength;
+uniform float uFurGrain;`,
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `float furRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.2);
+float furGrain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+gl_FragColor.rgb += uFurRimColor * furRim * uFurRimStrength;
+gl_FragColor.rgb *= 1.0 - uFurGrain * 0.5 + uFurGrain * furGrain;
+#include <dithering_fragment>`,
+      );
+  };
+  material.needsUpdate = true;
+}
+
 export class BunnyRig {
   readonly group = new THREE.Group();
   readonly model: THREE.Object3D;
@@ -46,6 +80,7 @@ export class BunnyRig {
   private melted = false;
   private readonly eyeBlacks: THREE.Mesh[] = [];
   private readonly eyeBlackBase: THREE.Vector3[] = [];
+  private readonly shellMeshes: THREE.Mesh[] = [];
   private readonly highlights: { mesh: THREE.Mesh; eye: THREE.Mesh; offset: THREE.Vector3; base: THREE.Vector3 }[] = [];
   private readonly earBones: Record<string, THREE.Bone> = {};
   private readonly touched: THREE.Bone[] = [];
@@ -127,6 +162,11 @@ export class BunnyRig {
       } else if (name === 'Eye_Highlight') {
         highlightMeshes.push(mesh);
         mesh.castShadow = false;
+      } else if (name === 'Fur_Shell') {
+        // Stage 2's blended shell pass must never enter the shadow map; only
+        // the opaque base body casts. Wired now so the flag is already right.
+        mesh.castShadow = false;
+        this.shellMeshes.push(mesh);
       } else if (name === 'Pink' || name === 'Fur_Light' || name === 'Mouth') {
         // The pink ear inners, nose and belly plus the tiny mouth crease do not
         // need to cast; this keeps the shadow pass (and the total draw-call
@@ -134,6 +174,7 @@ export class BunnyRig {
         mesh.castShadow = false;
       } else {
         mesh.castShadow = true;
+        if (name === 'Fur_Coat') applyFurFinish(material as THREE.MeshStandardMaterial);
       }
     });
 
@@ -208,6 +249,89 @@ export class BunnyRig {
 
   getClipNames(): string[] {
     return this.clips.map((clip) => clip.name);
+  }
+
+  /** Every bone name the loaded GLB actually carries (sorted). */
+  getBoneNames(): string[] {
+    const names: string[] = [];
+    this.model.traverse((obj) => {
+      if ((obj as THREE.Bone).isBone) names.push(obj.name);
+    });
+    return names.sort();
+  }
+
+  /** Every named node in the GLB (bones included) - used by the contract gate. */
+  getNodeNames(): string[] {
+    const names: string[] = [];
+    this.model.traverse((obj) => {
+      if (obj.name) names.push(obj.name);
+    });
+    return names.sort();
+  }
+
+  /** Material names on the bunny meshes, de-duplicated and sorted. */
+  getMaterialNames(): string[] {
+    const names = new Set<string>();
+    this.model.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of mats) if (material?.name) names.add(material.name);
+    });
+    return [...names].sort();
+  }
+
+  /** World-space position of each ear tip bone (floor-intersection checks). */
+  getEarTipWorld(): [number, number, number][] {
+    const out: [number, number, number][] = [];
+    for (const side of SIDES) {
+      const bone = this.earBones[`Ear_Tip_${side}`];
+      if (!bone) continue;
+      bone.updateWorldMatrix(true, false);
+      const world = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+      out.push([
+        Math.round(world.x * 10000) / 10000,
+        Math.round(world.y * 10000) / 10000,
+        Math.round(world.z * 10000) / 10000,
+      ]);
+    }
+    return out;
+  }
+
+  /** Triangle, draw-call and texture cost of the hero bunny only. */
+  getStats(): { triangles: number; draws: number; meshes: number; materials: string[]; textureBytes: number } {
+    let triangles = 0;
+    let meshes = 0;
+    const textures = new Map<string, number>();
+    this.model.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      meshes++;
+      const geometry = mesh.geometry;
+      const count = geometry.index ? geometry.index.count : geometry.getAttribute('position').count;
+      triangles += Math.round(count / 3);
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of mats as THREE.MeshStandardMaterial[]) {
+        for (const key of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'alphaMap'] as const) {
+          const tex = material?.[key] as THREE.Texture | null | undefined;
+          const image = tex?.image as { width?: number; height?: number } | undefined;
+          if (tex && image?.width && image?.height) {
+            textures.set(tex.uuid, image.width * image.height * 4);
+          }
+        }
+      }
+    });
+    let textureBytes = 0;
+    for (const bytes of textures.values()) textureBytes += bytes;
+    return {
+      triangles,
+      // One draw per mesh-primitive group in this asset; count the material
+      // groups the renderer will issue.
+      draws: meshes,
+      meshes,
+      materials: this.getMaterialNames(),
+      textureBytes,
+    };
   }
 
   getClipState(): ClipState[] {
@@ -363,11 +487,12 @@ export class BunnyRig {
       const idleX = Math.sin(t * 1.15 + phase) * 0.045 + Math.sin(t * 0.41 + phase * 2) * 0.02;
       const idleZ = Math.sin(t * 0.83 + phase * 1.3) * 0.035;
       const w = this.swayWeight;
-      // The GLB's ear bones drive large folded flaps that sit over the head.
-      // A gentle outward roll (Y) opens them into readable lop ears; the
-      // life then comes from the mid/tip chain, which keeps the silhouette clean.
-      ear.rotation.y += sign * (1.15 + droop * 0.08 + this.earPushZ * 0.1) * w;
-      ear.rotation.z += sign * (0.24 + droop * 0.1) * w;
+      // The rebuilt ears are modelled already draped, so the old v2 fold-out
+      // hack (`sign * 1.15`) is gone: it existed only to unfold v2's flaps and
+      // would now flip the new ears up over the head. What is left is a gentle
+      // outward roll plus the base -> mid -> tip lag that gives the drape life.
+      ear.rotation.y += sign * (0.08 + droop * 0.08 + this.earPushZ * 0.1) * w;
+      ear.rotation.z += sign * (0.05 + droop * 0.10) * w;
       ear.rotation.x += this.earPushX * 0.12 * w;
       mid.rotation.x += (idleX + this.earPushX * 0.4) * w;
       mid.rotation.z += (idleZ + this.earPushZ * 0.25 - droop * 0.07) * w;

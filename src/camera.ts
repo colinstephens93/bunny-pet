@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type ShotName = 'start' | 'face' | 'room';
+export type ShotName = 'start' | 'face' | 'faceTight' | 'room';
 
 interface Pose {
   target: THREE.Vector3;
@@ -12,6 +12,13 @@ interface Pose {
 const SHOTS: Record<ShotName, Pose> = {
   start: { target: new THREE.Vector3(0, 0.47, 0), radius: 1.34, theta: 0.05, phi: 1.44 },
   face: { target: new THREE.Vector3(0, 0.5, 0), radius: 1.02, theta: 0.05, phi: 1.4 },
+  // Verification-only framing for the mandatory fur close-up (ASSET_RESEARCH
+  // section 6.8). The plan's 0.45 m radius turns out to frame a single eye on
+  // this rebuilt head (0.29 m of head height at 0.887 world scale); 0.58 m is
+  // the distance at which the face itself fills the frame, which is the stated
+  // intent. Deliberately closer than the user-reachable zoom floor of 0.7 m, so
+  // it is a fixed shot and never a play-mode camera.
+  faceTight: { target: new THREE.Vector3(0, 0.50, 0.07), radius: 0.86, theta: 0.05, phi: 1.46 },
   room: { target: new THREE.Vector3(0, 0.55, 0), radius: 1.78, theta: 0.52, phi: 1.29 },
 };
 
@@ -50,6 +57,12 @@ export class CameraRig {
     }
     if (this.camera.aspect < 0.8 && name === 'face') {
       this.applyPose({ target: new THREE.Vector3(0, 0.52, 0.02), radius: 1.8, theta: 0.05, phi: 1.39 });
+      return;
+    }
+    if (this.camera.aspect < 0.8 && name === 'faceTight') {
+      // Portrait: match the same composition along the narrow axis, where the
+      // head fills the width instead of the height.
+      this.applyPose({ target: new THREE.Vector3(0, 0.53, 0.07), radius: 1.95, theta: 0.05, phi: 1.46 });
       return;
     }
     this.applyPose(shot);

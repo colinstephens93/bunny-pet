@@ -3,6 +3,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const { runFringeSuite } = require('./fringe.cjs');
 
 function loadChromium() {
   try {
@@ -31,13 +32,97 @@ fs.mkdirSync(SHOTS, { recursive: true });
 // the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
 // mouth; same bones and clip names, 1,884 triangles). That commit supersedes
 // BUILD_SPEC §0's freeze for this asset only; the pin moves with it.
-const PINNED_GLB_SHA256 = 'dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4';
+const PINNED_GLB_SHA256 = 'd0e45d013d31c0629e9d55e3e2360643133096a4605ada904efebb239cb08205';
+
+// Rig/asset contract for the rebuilt GLB. The game binds bones by name, finds
+// the eyes by material and blinks by scaling Eye_L/Eye_R, and the fur shell
+// pass needs a second UV set, so these are hard gates rather than loose hints.
+const EXPECTED_BONES = [
+  'Root',
+  'Spine',
+  'Chest',
+  'Neck',
+  'Head',
+  'Jaw',
+  'Ear_L',
+  'Ear_Mid_L',
+  'Ear_Tip_L',
+  'Ear_R',
+  'Ear_Mid_R',
+  'Ear_Tip_R',
+  'Leg_FL',
+  'Leg_FL_Upper',
+  'Leg_FR',
+  'Leg_FR_Upper',
+  'Leg_BL',
+  'Leg_BL_Upper',
+  'Leg_BR',
+  'Leg_BR_Upper',
+  'Tail',
+].sort();
+const EXPECTED_CLIPS = [
+  'Idle',
+  'IdleBlink_Eye_L',
+  'IdleBlink_Eye_R',
+  'EyesClosed',
+  'Sneeze',
+  'HeadTilt',
+  'Hop',
+  'Groom',
+  'Munch',
+  'Melt',
+].sort();
+const BUNNY_MAX_TRIANGLES = 80000;
+const BUNNY_MAX_DRAWS = 10;
+const GLB_MAX_BYTES = 2.5 * 1024 * 1024; // 2.5 MiB
+const GLB_CHUNK_JSON = 0x4e4f534a;
+const GLB_MAGIC = 0x46546c67;
 
 const checks = [];
 const measurements = {};
 function check(name, ok, detail) {
   checks.push({ name, ok, detail });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === undefined ? '' : '  ' + JSON.stringify(detail)}`);
+}
+
+function compareNameSets(expected, actual) {
+  const expectedSet = new Set(expected);
+  const actualSet = new Set(actual);
+  return {
+    missing: expected.filter((name) => !actualSet.has(name)),
+    extra: actual.filter((name) => !expectedSet.has(name)),
+  };
+}
+
+/**
+ * Read the JSON chunk of a GLB: 12-byte header, then length/type-prefixed
+ * chunks. Throws with a readable message instead of crashing on bad input.
+ */
+function readGlbJson(file) {
+  const buffer = fs.readFileSync(file);
+  if (buffer.length < 20) throw new Error(`GLB is too short (${buffer.length} bytes)`);
+  const magic = buffer.readUInt32LE(0);
+  if (magic !== GLB_MAGIC) throw new Error(`bad GLB magic 0x${magic.toString(16)}`);
+  const version = buffer.readUInt32LE(4);
+  const totalLength = buffer.readUInt32LE(8);
+  let offset = 12;
+  while (offset + 8 <= buffer.length) {
+    const chunkLength = buffer.readUInt32LE(offset);
+    const chunkType = buffer.readUInt32LE(offset + 4);
+    const chunkStart = offset + 8;
+    const chunkEnd = chunkStart + chunkLength;
+    if (chunkEnd > buffer.length) throw new Error(`GLB chunk overruns the file at offset ${offset}`);
+    if (chunkType === GLB_CHUNK_JSON) {
+      const text = buffer
+        .subarray(chunkStart, chunkEnd)
+        .toString('utf8')
+        .replace(/\0+$/g, '')
+        .trim();
+      return { version, totalLength, json: JSON.parse(text) };
+    }
+    offset = chunkEnd;
+  }
+  throw new Error('GLB has no JSON chunk');
 }
 
 function git(args) {
@@ -104,6 +189,58 @@ function strokePath(page, count = 600, kind = 'head') {
     actual: glb.sha256,
   });
 
+  glb.maxBytes = GLB_MAX_BYTES;
+  check('GLB size <= 2.5 MB', glb.bytes <= GLB_MAX_BYTES, {
+    bytes: glb.bytes,
+    maxBytes: GLB_MAX_BYTES,
+    megabytes: Math.round((glb.bytes / 1024 / 1024) * 1000) / 1000,
+  });
+
+  // TEXCOORD_1: the fur/shell pass samples a second UV set, so at least one
+  // primitive in the rebuilt GLB must carry it. Parsed in Node, no browser.
+  let glbChunks = null;
+  let glbJsonError = null;
+  try {
+    glbChunks = readGlbJson(glbPath);
+  } catch (error) {
+    glbJsonError = error.message;
+  }
+  const glbPrimitives = [];
+  for (const [meshIndex, mesh] of (glbChunks?.json?.meshes ?? []).entries()) {
+    for (const [primitiveIndex, primitive] of (mesh.primitives ?? []).entries()) {
+      glbPrimitives.push({
+        mesh: mesh.name || `mesh-${meshIndex}`,
+        primitive: primitiveIndex,
+        material: primitive.material ?? null,
+        attributes: Object.keys(primitive.attributes ?? {}),
+      });
+    }
+  }
+  const texcoord1Primitives = glbPrimitives.filter((primitive) => primitive.attributes.includes('TEXCOORD_1'));
+  measurements.glbJson = {
+    version: glbChunks?.version ?? null,
+    parseError: glbJsonError,
+    meshCount: glbChunks?.json?.meshes?.length ?? 0,
+    primitiveCount: glbPrimitives.length,
+    texcoord1PrimitiveCount: texcoord1Primitives.length,
+    primitives: glbPrimitives,
+  };
+  check(
+    'Body primitive carries TEXCOORD_1 for the fur shell pass',
+    texcoord1Primitives.length > 0,
+    glbJsonError
+      ? { error: glbJsonError }
+      : {
+          texcoord1Primitives: texcoord1Primitives.length,
+          primitives: glbPrimitives.map((primitive) => ({
+            mesh: primitive.mesh,
+            primitive: primitive.primitive,
+            attributes: primitive.attributes,
+          })),
+          note: 'TEXCOORD_1 is the second UV set the shell/fur pass samples.',
+        },
+  );
+
   const browser = await chromium.launch({
     headless: false,
     args: [
@@ -138,6 +275,8 @@ function strokePath(page, count = 600, kind = 'head') {
   const sceneStats = await ev(page, () => window.__melt.getSceneStats());
   const stats = await ev(page, () => window.__melt.getStats());
   const hooks = await ev(page, () => {
+    // 15 original hooks + the five added for asset verification
+    // (setBackground, setRoomVisible, getRig, getEarTips, getBunnyStats).
     const keys = [
       'getState',
       'setContentment',
@@ -150,6 +289,11 @@ function strokePath(page, count = 600, kind = 'head') {
       'setPaused',
       'step',
       'setAccessory',
+      'setBackground',
+      'setRoomVisible',
+      'getRig',
+      'getEarTips',
+      'getBunnyStats',
       'getStats',
       'getSceneStats',
       'measureFrames',
@@ -182,13 +326,79 @@ function strokePath(page, count = 600, kind = 'head') {
 
   check('App ready in ?verify=1 mode', initial.ready === true);
   check('Verify mode disables the overlay', overlayHidden);
-  check('Required verification hooks exist', hooks.length === 15, hooks);
+  check('Required verification hooks exist', hooks.length === 20, hooks);
   check('Idle is the active base clip', initial.clips.some((c) => c.name === 'Idle' && c.weight >= 0.99));
   check('DPR 1 at 1280x800', stats.dpr === 1, stats);
   check('Draw calls <= 24 at rest', sceneStats.drawCalls <= 24, sceneStats.drawCalls);
   check('Scene triangles <= 120,000', sceneStats.triangles <= 120000, Math.round(sceneStats.triangles));
   check('One shadow-casting directional light at 1024', sceneStats.lights.directional === 1 && sceneStats.shadowMapSize === 1024 && sceneStats.lights.point === 0 && sceneStats.lights.spot === 0, sceneStats.lights);
   check('Hemisphere/ambient fill present', sceneStats.lights.hemisphere >= 1, sceneStats.lights);
+
+  // ---- rig / eye / bunny-budget contract ----
+  const rig = await ev(page, () => window.__melt.getRig());
+  const bunnyStats = await ev(page, () => window.__melt.getBunnyStats());
+  const rigBones = [...(rig.bones || [])].sort();
+  const rigClips = [...(rig.clips || [])].sort();
+  const rigNodes = [...(rig.nodes || [])].sort();
+  const rigMaterials = [...(rig.materials || [])].sort();
+  const boneDiff = compareNameSets(EXPECTED_BONES, rigBones);
+  const clipDiff = compareNameSets(EXPECTED_CLIPS, rigClips);
+  measurements.rig = {
+    bones: rigBones,
+    clips: rigClips,
+    nodes: rigNodes,
+    materials: rigMaterials,
+    missingBones: boneDiff.missing,
+    extraBones: boneDiff.extra,
+    missingClips: clipDiff.missing,
+    extraClips: clipDiff.extra,
+  };
+  check(
+    'Rig has exactly the 21 contract bones',
+    rigBones.length === EXPECTED_BONES.length && boneDiff.missing.length === 0 && boneDiff.extra.length === 0,
+    {
+      expectedCount: EXPECTED_BONES.length,
+      actualCount: rigBones.length,
+      missing: boneDiff.missing,
+      extra: boneDiff.extra,
+    },
+  );
+  check(
+    'Rig has exactly the 10 contract clips',
+    rigClips.length === EXPECTED_CLIPS.length && clipDiff.missing.length === 0 && clipDiff.extra.length === 0,
+    {
+      expectedCount: EXPECTED_CLIPS.length,
+      actualCount: rigClips.length,
+      missing: clipDiff.missing,
+      extra: clipDiff.extra,
+    },
+  );
+  const eyeNodesMissing = ['Eye_L', 'Eye_R'].filter((name) => !rigNodes.includes(name));
+  const eyeMaterialsMissing = ['Eye_Black'].filter((name) => !rigMaterials.includes(name));
+  check(
+    'Eye nodes Eye_L/Eye_R and Eye_Black material present',
+    eyeNodesMissing.length === 0 && eyeMaterialsMissing.length === 0,
+    {
+      missingNodes: eyeNodesMissing,
+      missingMaterials: eyeMaterialsMissing,
+      eyeNodes: rigNodes.filter((name) => name.startsWith('Eye')),
+      materials: rigMaterials,
+    },
+  );
+  measurements.bunnyStats = bunnyStats;
+  check(
+    'Bunny budget: triangles <= 80,000 and draws <= 10',
+    bunnyStats.triangles <= BUNNY_MAX_TRIANGLES && bunnyStats.draws <= BUNNY_MAX_DRAWS,
+    {
+      triangles: bunnyStats.triangles,
+      draws: bunnyStats.draws,
+      meshes: bunnyStats.meshes,
+      materials: bunnyStats.materials,
+      textureBytes: bunnyStats.textureBytes,
+      maxTriangles: BUNNY_MAX_TRIANGLES,
+      maxDraws: BUNNY_MAX_DRAWS,
+    },
+  );
 
   // ---- content / squish numeric checks ----
   await ev(page, () => {
@@ -229,6 +439,45 @@ function strokePath(page, count = 600, kind = 'head') {
   check('Melt active after sustained threshold', melt.meltActive === true && melt.clips.some((c) => c.name === 'Melt'), {
     active: melt.meltActive,
     clips: melt.clips,
+  });
+  // The melt loaf must not push either ear tip through the cushion.
+  const earProbe = await ev(page, () => {
+    const state = window.__melt.getState();
+    const debug = window.__melt.debug();
+    return {
+      tips: window.__melt.getEarTips(),
+      meltActive: state.meltActive,
+      contentment: state.contentment,
+      cushionBoxMax: debug && debug.cushion ? debug.cushion.boxMax : null,
+    };
+  });
+  const cushionTop =
+    Array.isArray(earProbe.cushionBoxMax) && Number.isFinite(earProbe.cushionBoxMax[1])
+      ? earProbe.cushionBoxMax[1]
+      : 0.18;
+  const cushionSource = Array.isArray(earProbe.cushionBoxMax)
+    ? 'debug().cushion.boxMax[1]'
+    : 'CUSHION_TOP fallback 0.18';
+  const earTips = Array.isArray(earProbe.tips) ? earProbe.tips : [];
+  const earTipsAboveFloor =
+    earTips.length === 2 &&
+    earTips.every((tip) => Array.isArray(tip) && Number.isFinite(tip[1]) && tip[1] > cushionTop - 0.005);
+  measurements.earTips = {
+    tips: earTips,
+    cushionTop,
+    cushionSource,
+    contentment: earProbe.contentment,
+    meltActive: earProbe.meltActive,
+    tolerance: 0.005,
+    pass: earTipsAboveFloor,
+  };
+  check('Ear tips stay above the cushion during Melt', earProbe.meltActive === true && earTipsAboveFloor, {
+    tips: earTips,
+    cushionTop,
+    cushionSource,
+    contentment: earProbe.contentment,
+    meltActive: earProbe.meltActive,
+    rule: 'tip_y > cushionTop - 0.005',
   });
   const meltExit = await ev(page, () => {
     window.__melt.setContentment(20);
@@ -454,6 +703,61 @@ function strokePath(page, count = 600, kind = 'head') {
   check('p99 frame <= 25 ms at 390x844 DPR2', perfPhone.p99 <= 25, perfPhone.p99);
   await phone.close();
 
+  // ---- fur fringe (same measurement as verification/fringe.cjs) ----
+  let fringe;
+  try {
+    fringe = await runFringeSuite(browser, BASE, SHOTS);
+  } catch (error) {
+    fringe = {
+      generatedAt: new Date().toISOString(),
+      base: BASE,
+      threshold: 3,
+      pass: false,
+      error: error.message,
+      viewports: {},
+    };
+  }
+  measurements.fringe = fringe;
+  const fringeDesktop = fringe.viewports.desktop ?? {
+    p95: null,
+    error: fringe.error || 'desktop fringe measurement missing',
+  };
+  const fringePhone = fringe.viewports.phone ?? {
+    p95: null,
+    error: fringe.error || 'phone fringe measurement missing',
+  };
+  for (const [name, view] of Object.entries(fringe.viewports)) {
+    for (const message of view.consoleErrors ?? []) errors.push(`fringe ${name}: ${message}`);
+  }
+  check(
+    'Fur fringe p95 >= 3 device px at 1280x800',
+    typeof fringeDesktop.p95 === 'number' && fringeDesktop.p95 >= fringe.threshold,
+    {
+      threshold: fringe.threshold,
+      suiteError: fringe.error ?? null,
+      desktop: {
+        error: fringeDesktop.error ?? null,
+        p95: fringeDesktop.p95,
+        median: fringeDesktop.median,
+        samples: fringeDesktop.samples,
+        meanCoverage: fringeDesktop.meanCoverage,
+        bbox: fringeDesktop.bbox,
+        pixelSource: fringeDesktop.pixelSource,
+        backgroundSampled: fringeDesktop.backgroundSampled,
+      },
+      phone: {
+        error: fringePhone.error ?? null,
+        p95: fringePhone.p95,
+        median: fringePhone.median,
+        samples: fringePhone.samples,
+        meanCoverage: fringePhone.meanCoverage,
+        bbox: fringePhone.bbox,
+        pixelSource: fringePhone.pixelSource,
+        backgroundSampled: fringePhone.backgroundSampled,
+      },
+    },
+  );
+
   check('No console or page errors', errors.length === 0, errors);
 
   const report = {
@@ -461,6 +765,7 @@ function strokePath(page, count = 600, kind = 'head') {
     base: BASE,
     environment: measurements.environment,
     glb,
+    fringe,
     checks,
     measurements,
     pass: checks.every((c) => c.ok),

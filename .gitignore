@@ -4,3 +4,7 @@ dist/
 verification/.video-tmp/
 verification/critic-frames-*/
 *.tmp
+
+tools/blender/work/
+.tools/patch.py
+
