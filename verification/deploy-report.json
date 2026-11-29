@@ -1,6 +1,6 @@
 {
   "url": "https://colinstephens93.github.io/bunny-pet/",
-  "checkedAt": "2026-11-29T15:33:37.555Z",
+  "checkedAt": "2026-11-29T18:56:18.942Z",
   "checks": [
     {
       "name": "Live URL responds 200",
@@ -44,16 +44,16 @@
       "name": "Local GLB matches the pinned v2 asset",
       "ok": true,
       "detail": {
-        "expected": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
-        "actual": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
+        "expected": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+        "actual": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5"
       }
     },
     {
       "name": "Live GLB hash matches the committed asset",
       "ok": true,
       "detail": {
-        "local": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
-        "live": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
+        "local": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+        "live": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5"
       }
     },
     {
@@ -103,9 +103,9 @@
     "renderTriangles": 69622
   },
   "glb": {
-    "pinnedSha": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
-    "localSha": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
-    "liveSha": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
+    "pinnedSha": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+    "localSha": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+    "liveSha": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5"
   },
   "errors": []
 }

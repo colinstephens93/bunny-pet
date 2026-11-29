@@ -16,13 +16,16 @@ this spec says so (start overlay, verification harness, Pages deploy).
 remodel (commit `a754a1d`, 2026-11-28) replaced the original v1 model; v2
 was superseded on 2026-11-29 by the Route 2b **Stage 1** rebuild (commit
 `2609c6e`), and **Stage 2** adds the merged fur-shell pass on top of it. The
-v2 file is recoverable from git history at `a754a1d:public/bunny_lop.glb`.
+2026-11-29 **fix round** then changed only the face (muzzle bake/artefact, eye
+size, cheek/muzzle volume and the `Fur_Coat` soft-Y shader) without changing
+topology, bones, clips or budgets. The v2 file is recoverable from git history
+at `a754a1d:public/bunny_lop.glb`.
 Verified facts:
 - **71,488 triangles**: 5,200-triangle body cage + 62,400-triangle merged
   shell stack (12 × 5,200) + two 1,920-triangle eyes + a 24-triangle nose
   leather + a 24-triangle inner-mouth slot. **21 joints**, **5 materials**
   (`Fur_Coat`, `Fur_Shell`, `Eye_Black`, `Nose_Leather`, `Mouth_Inner`),
-  2,387,836 bytes, 4 embedded WebP textures (1024² albedo, 1024² normal,
+  2,423,272 bytes, 4 embedded WebP textures (1024² albedo, 1024² normal,
   512² roughness, 512² shell tint/alpha).
 - Stage 2 is the sculpt + baked-fur-map + re-skin + shell pass from
   `ASSET_RESEARCH.md` §6.1–6.8: 12 displaced copies of the skinned body are
@@ -33,9 +36,14 @@ Verified facts:
   triangles** (5,200 + 2×1,920 + 2×30). The 10,924 figure in the Stage 1
   report was an arithmetic error, not a different build, and is corrected
   wherever it appeared.
-- SHA-256 `1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b`,
+- SHA-256 `2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5`,
   pinned by the verification harness. Meshopt-compressed
   (`EXT_meshopt_compression`), decoded by Three's bundled `MeshoptDecoder`.
+- 2026-11-29 fix round: the pale muzzle artefact is gone and the eyes measure
+  3.11–3.21 % of bunny width (reference 2.8–3.2 %); the muzzle pad/cheek volume
+  is in the mesh but does not read as form at 1:1 and the eyes still lack a
+  lid/fur overhang, so the round-3 critic verdict is FAIL at major on the
+  overall "reads rabbit" goal. Details: `VERIFICATION_REPORT.md` §6.
 - Art source: `art/fur/*.png`; fully reproducible from `tools/blender/`
   (`build_bunny.py` → `bake_maps.py` → `assemble.py`; `analyze_density.py`
   measures per-region texel density).

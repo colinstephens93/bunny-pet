@@ -1,24 +1,27 @@
 # VERIFICATION_REPORT — Bunny Melt (Route 2b Stage 2 hero asset)
 
-**Runtime checks: 55/55 pass.** The fur-fringe gate passes at **p95 = 5–6 device px
-on desktop (1280×800)** and **5 px on the phone viewport**, against the ≥3 px
-target. The mandatory tight face close-up exists at both viewports.
+**Runtime checks: 55/55 pass.** The fur-fringe gate passes at **p95 = 5 device px
+on desktop (1280×800; a repeat run recorded 6)** and **4 px on the phone viewport**,
+against the ≥3 px target. The mandatory tight face close-up exists at both viewports.
 **Budgets: 18 scene draw calls at rest (22 with both accessories + hearts), 6 of
 them the bunny; 79,062 unique scene triangles; 71,488 bunny triangles; GLB
-2,387,836 bytes.**
+2,423,272 bytes.**
 **Rig contract: all 21 bone names and all 10 clip names preserved, no clip re-authored.**
-**Visual critic: round 2 FAIL at major, 6.2/10 — the gate did not reach PASS at
-minor inside the authorised two rounds. F1 (nose/mouth) and F2 (feeding
-interpenetration) are fixed; F3 (muzzle proportions) improved but still open;
-two majors remain (a pale muzzle artefact and undersized eyes). Details in §6.**
-**Deployed to <https://colinstephens93.github.io/bunny-pet/>.**
+**Visual critic: round 3 (the authorised two-item fix round) FAIL at major, 6.1/10.**
+**M1 is fixed** — the pale muzzle "paper fold" is gone (edge ratio 2.72 → 1.53,
+grain continuous across the pad). **M2 is partial** — the eyes now measure
+31–32 px / 3.1–3.2 % of bunny width (reference 2.8–3.2 %), but the muzzle pad /
+cheek volume does not read as form and the eyes still lack a lid / fur overhang,
+so the close-up still reads plush-bear rather than rabbit. Details in §6.
+**Deployed to <https://colinstephens93.github.io/bunny-pet/>; live deploy check 12/12.**
 
 ---
 
 ## 1. What changed in Stage 2
 
-- `public/bunny_lop.glb` replaced with the Stage 2 build: **2,387,836 bytes**,
-  SHA-256 `1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b`,
+- `public/bunny_lop.glb` is the Stage 2 build, refreshed by the 2026-11-29 fix
+  round: **2,423,272 bytes**, SHA-256
+  `2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5`,
   meshopt-compressed (`EXT_meshopt_compression`).
 - **Merged 12-layer fur-shell pass** (`tools/blender/assemble.py`): after the
   body is skinned, twelve copies are displaced along their normals by
@@ -48,6 +51,32 @@ two majors remain (a pale muzzle artefact and undersized eyes). Details in §6.*
 - `art/fur/*.png` is the new source art; the asset is reproducible from
   `tools/blender/` (`build_bunny.py` → `bake_maps.py` → `assemble.py`).
 
+### The 2026-11-29 fix round (the two Stage 2 majors)
+
+This round was authorised to touch exactly two things; the shell stack, LOD,
+budgets, 21-bone/10-clip contract and all gameplay were frozen.
+
+1. **Pale "paper fold" on the muzzle — fixed at source.** The artefact was the
+   baked light-albedo muzzle patch (`muzzle_col` mixed at 12 %) plus hard
+   sub-2-texel philtrum/crease masks. The light patch is removed; the philtrum,
+   mouth and nose break are now broad soft masks, and the whole face reads
+   smooth in an untextured clay render. A resolution-independent soft Y
+   (philtrum + lip shadow) was added to the existing `Fur_Coat` fragment shader,
+   in bind-pose space, so it stays crisp at any zoom with **no extra texture,
+   geometry or draw call**. The critic's 3-px high-pass edge ratio fell
+   **2.72 → 1.53**; grain continuity inside the pad is within 0.9 %.
+2. **Eyes + muzzle/cheek volume.** The eyes are now **32×40 / 31×46 px dark
+   core** (34×49 / 33×50 to the soft rim) on the mandatory close-up, i.e.
+   **3.11–3.21 % of bunny width**, up from 1.9 % and inside the reference's
+   2.8–3.2 % band; the eye material is matte (roughness 0.62, no plastic
+   catchlight). The muzzle pad, cheek mounds and chin are smooth Gaussian
+   displacements of the head surface (no union creases), 21 mm and 16 mm proud
+   of the face sides; the lower face is visibly fuller and flared.
+   **Residual (major):** the pad/cheek volume does not yet read as a form at
+   1:1, and the eyes still have no lid/socket/fur overhang, so the close-up
+   remains plush-bear. This is the round-3 verdict; it is recorded, not claimed
+   as a pass.
+
 ### The Stage 1 triangle correction
 
 The Stage 1 report's **10,924** headline was an arithmetic error. The Stage 1
@@ -72,15 +101,17 @@ The 2×30 catchlights were removed in Stage 2 as part of the eye correction.
 Reference: `tools/measure_reference.py` / `verification/reference/reference-measurements.json`.
 Rendered close-up colour was measured on `capture-desktop-facetight.png` with the
 same saturated-fur mask: build median **#975E31** vs reference **#955D32** —
-effectively exact. The critic independently confirmed the colour match in both
+effectively exact. The critic independently confirmed the colour match in earlier
 rounds.
 
 | Property | Reference | Built |
 |---|---|---|
 | Fur median | #955D32 | #975E31 (rendered) |
-| Silhouette fringe | 2–6 px clusters | p95 5–6 device px (desktop), 5 (phone) |
+| Silhouette fringe | 2–6 px clusters | p95 **5** device px desktop (repeat 6), **4** phone |
 | Eye line | ~27–30 % down from the crown | 70.6 % of height (≈29 % down) |
-| Eye size | ≈2.8–3.2 % of bunny width | **1.9 %** (critic M2, still open) |
+| Eye size | ≈2.8–3.2 % of bunny width | **3.11–3.21 %** (round 3; was 1.9 %) |
+| Eye socket / fur overhang | soft 4 px feathered edge, ~20 px top gradient | none — 2 px hard edge (round-3 M2 residual) |
+| Muzzle pad / cheek volume | two lobes + cheek masses past the skull | **21 / 16 mm proud**, but no crease/boundary at 1:1 |
 | Nose height | 0.542 from the crown | 0.626 (critic: overshot) |
 | Eye→nose | 0.228 of height | 0.287 (was 0.098 in Stage 1) |
 | Fur grain | 2–3 px directional | 8–12 px crescent relief (critic m4, still open) |
@@ -95,10 +126,10 @@ rounds.
 | Scene draw calls, both accessories + hearts | ≤ 24 | **22** |
 | Scene triangles | ≤ 120,000 | **79,062** |
 | Rendered triangles | — | 69,622 (includes the shadow pass) |
-| GLB size | ≤ 2.5 MB | **2,387,836 B (2.277 MiB)** |
+| GLB size | ≤ 2.5 MB | **2,423,272 B (2.311 MiB)** |
 | GPU texture memory | mid phone | 10,485,760 B (10 MiB, no mips counted) |
-| Frame time 1280×800 DPR1 | avg ≤ 16.7, p99 ≤ 25 | avg **16.67**, p99 **16.8** |
-| Frame time 390×844 DPR2 | avg ≤ 16.7, p99 ≤ 25 | avg **16.62**, p99 **16.8** |
+| Frame time 1280×800 DPR1 | avg ≤ 16.7, p99 ≤ 25 | avg **16.7**, p99 **17** |
+| Frame time 390×844 DPR2 | avg ≤ 16.7, p99 ≤ 25 | avg **16.65**, p99 **16.9** |
 
 ## 3. The fringe gate
 
@@ -109,13 +140,13 @@ an 8-pixel solid run, taking the 95th percentile in device pixels.
 
 | Viewport | p95 | median | samples | gate |
 |---|---:|---:|---:|---|
-| desktop 1280×800 DPR1 | **5–6 px** | 0 | 1,502 | **PASS** (≥3) |
-| phone 390×844 DPR2 | **5 px** | 0 | 2,530 | recorded (not gated) |
+| desktop 1280×800 DPR1 | **5 px** (repeat 6) | 0 | 1,496 | **PASS** (≥3) |
+| phone 390×844 DPR2 | **4 px** | 0 | 2,530 | recorded (not gated) |
 
 The desktop number varies by one pixel between runs (alpha-edge coverage);
 both runs pass. `verification/fringe-report.json` holds the latest standalone
-run (6 desktop / 5 phone); `verification/runtime-report.json` holds the
-in-process run (5 / 5).
+run (5 desktop / 4 phone); `verification/runtime-report.json` holds the
+in-process run (6 / 4).
 
 ## 4. Harness state
 
@@ -184,25 +215,49 @@ read the builder's other critic reports. Max two rounds.
     unconnected ellipses; phone close-up crops both ears; coat interior is
     crepe/suede rather than directional fuzz; ear is a flat panel in 3/4; room
     value separation and paws unchanged.
+- **Round 3 (the authorised two-item fix round, final): FAIL (major).**
+  Overall **6.1/10**. Scores: appeal 5.0, fur 6.0, ear life 6.5, room 7.5, UI 8.0.
+  Report: `verification/visual-critic-stage2-round3.md`.
+  - **M1 pale muzzle fold: FIXED.** 3-px high-pass edge ratio fell **2.72 →
+    1.53**; the largest row-to-row step inside the pad is 3.3 lum; fur grain is
+    continuous across it (sd 2.171 inside vs 2.153 left / 2.173 right, a 0.9 %
+    spread); no desaturated pale patch remains. A soft dark philtrum smear
+    remains as shading (minor), not the old pale polygon.
+  - **M2 eye size: MET.** Dark core **32×40 / 31×46 px** (34×49 / 33×50 to the
+    soft rim) on the mandatory close-up = **3.11–3.21 %** of the 998 px
+    silhouette (round 2: 1.9 %; reference 2.8–3.2 %). Projected eye area is
+    ~86 % of the reference's.
+  - **M2 "reads rabbit": NOT MET (major).** The pad/cheek volume is only a
+    diffuse +8 % luminance swell with no pad/cheek boundary or crease, and the
+    eyes still have a hard 2 px edge (46.5 lum/px) with no lid, socket rim or
+    fur overhang (reference: 4 px feather and a ~20 px soft top gradient).
+    The face remains dominated by a black leather-button nose and a detached
+    black mouth ellipse; matched against the reference it still reads
+    plush-bear/puppy.
+  - Frozen contracts all green; no z-fighting, eye clipping or new bake seams.
 
-**The gate did not reach PASS at minor, and both authorised rounds are spent.**
-This is the honest endpoint: the two remaining majors are named, evidenced and
-independently judged, and they are the next round's work. Per BUILD_SPEC's DONE
-WHEN, the result is reported rather than claimed as a pass.
+**The gate did not reach PASS, and all authorised critic rounds are spent.**
+The fix round did exactly what was scoped: M1 is genuinely gone and M2's
+measured eye target is met. The acceptance sentence — "so the close-up reads
+rabbit rather than plush-bear" — is not met, so this is recorded as FAIL at
+major rather than claimed as a pass. The remaining work is bounded and named
+in §7; nothing was changed after the round-3 verdict.
 
-## 7. What is still not done (round 3 candidates)
+## 7. What is still not done (next candidates)
 
-1. **Remove the pale muzzle artefact** (critic M1) — the highest impact per
-   hour; it is a hard-masked bake/geometry edge between nose and mouth.
-2. **Restore eye scale** to ≈3 % of bunny width (≈1.45× current) and add a fur
-   overhang/socket rim (M2); add the muzzle pad/philtrum volume that makes the
-   face a rabbit Y rather than two holes (F3 residual).
-3. **Coat frequency**: bake a finer, directional 2–3 px grain and reduce the
+1. **Eye integration** (M2 residual, highest impact): a fur-overhang rim / lid
+   ring, a soft upper-lid shadow and a 1-px feathered eye edge, keeping the new
+   correct size.
+2. **Rabbit muzzle** (the actual species fix, needs an explicit unfreeze of the
+   nose/mouth): rebuild the black button nose + floating mouth ellipse as a
+   fur-coloured two-lobed pad with a Y philtrum and a thin mouth line.
+3. **Pad/cheek legibility**: a real crease/AO where the pad meets the cheeks and
+   a 4–6 % lower-face flare; the current 21 / 16 mm pads do not survive shading.
+4. **Coat frequency**: bake a finer, directional 2–3 px grain and reduce the
    shadow-side crepe relief (m4).
-4. **Feeding read**: a visible jaw/cheek squash and a carrot out-and-back along
-   the mouth axis (m1).
-5. **Phone close-up framing**: pull back to ~1.45 m so the ear tips fit (m3).
-6. **Paws/toe valleys, contact AO, room value separation** (m6/m7).
+5. **Inner ear + ear-root seam**: a darker inner-ear surface and a softened root.
+6. **Phone close-up framing**: pull back to ~1.45 m so the ear tips fit (m3).
+7. **Paws/toe valleys, contact AO, room value separation** (m6/m7).
 
 ## 8. Environment
 
@@ -213,7 +268,7 @@ WHEN, the result is reported rather than claimed as a pass.
 - Asset tooling: Blender **5.2.3 LTS** headless (`tools/blender/*.py`),
   meshopt compression via the Blender glTF exporter.
 - GLB hash pinned by `verification/verify-runtime.cjs` and
-  `verification/deploy-check.cjs`: `1f64f61a…72d5b`.
+  `verification/deploy-check.cjs`: `2d82d1ed…11b5`.
 
 ---
 
