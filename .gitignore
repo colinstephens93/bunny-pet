@@ -9,3 +9,4 @@ tools/blender/work/
 .tools/patch.py
 
 dist-local/
+__pycache__/

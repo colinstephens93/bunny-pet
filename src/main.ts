@@ -191,6 +191,7 @@ class Game {
   private readonly time = { value: 0 };
   private readonly hearts = new HeartMotes();
   private readonly heartOrigin = new THREE.Vector3(0, 0.54, 0.24);
+  private readonly bunnyCenter = new THREE.Vector3();
 
   private ready = false;
   private started = false;
@@ -746,7 +747,11 @@ class Game {
       time: this.time.value,
     });
     // Fur LOD ladder: 12 layers in the close-up, 8 in normal play, 6 far away.
-    this.bunny.setShellLod(this.cameraRig.camera.position.distanceTo(this.bunny.group.position));
+    // Measure to the bunny's visual centre, not the group origin at the floor,
+    // or the 1.32 m rung effectively moves out by the 0.3 m torso offset.
+    this.bunnyCenter.copy(this.bunny.group.position);
+    this.bunnyCenter.y += 0.3;
+    this.bunny.setShellLod(this.cameraRig.camera.position.distanceTo(this.bunnyCenter));
 
     // Melt: >=75 sustained for 2 s. It holds while petted or still >=60, and
     // eases out below 40.

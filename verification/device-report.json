@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T14:57:57.466Z",
+  "generatedAt": "2026-11-29T15:19:38.341Z",
   "base": "http://127.0.0.1:5199/?verify=1",
   "physicalDevice": false,
   "hardwareNote": "No physical handset was attached to this machine (no adb/USB device, no Android SDK). These are phone-class Chromium profiles: the plan viewport with a 4x CPU throttle and a 2.25x-pixel fill-rate stress profile. A true mid-range Android run is still required before claiming a certified real-device result.",
@@ -17,31 +17,31 @@
         1688
       ],
       "start": {
-        "avg": 16.63,
-        "p95": 16.8,
-        "p99": 16.8,
-        "max": 21.8,
-        "frames": 481
-      },
-      "face": {
-        "avg": 16.7,
+        "avg": 16.68,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 29.8,
+        "max": 29.5,
         "frames": 480
+      },
+      "face": {
+        "avg": 16.66,
+        "p95": 16.8,
+        "p99": 16.9,
+        "max": 27.3,
+        "frames": 481
       },
       "close12": {
         "avg": 16.66,
         "p95": 16.8,
         "p99": 16.8,
-        "max": 17.1,
+        "max": 16.9,
         "frames": 361
       },
       "startLod": 6,
-      "faceLod": 6,
+      "faceLod": 8,
       "close12Lod": 12,
       "scene": {
-        "triangles": 79074,
+        "triangles": 79062,
         "meshes": 12,
         "lights": {
           "directional": 1,
@@ -51,12 +51,12 @@
           "spot": 0
         },
         "shadowMapSize": 1024,
-        "drawCalls": 16,
-        "renderTriangles": 90386
+        "drawCalls": 18,
+        "renderTriangles": 90422
       },
       "stats": {
-        "calls": 16,
-        "triangles": 90386,
+        "calls": 18,
+        "triangles": 90422,
         "dpr": 2,
         "size": [
           780,
@@ -64,14 +64,15 @@
         ]
       },
       "bunny": {
-        "triangles": 71500,
+        "triangles": 71488,
         "draws": 6,
         "meshes": 6,
         "materials": [
           "Eye_Black",
-          "Eye_Highlight",
           "Fur_Coat",
-          "Fur_Shell"
+          "Fur_Shell",
+          "Mouth_Inner",
+          "Nose_Leather"
         ],
         "textureBytes": 10485760
       },
@@ -93,28 +94,28 @@
         "avg": 16.67,
         "p95": 16.8,
         "p99": 17,
-        "max": 31.9,
-        "frames": 481
+        "max": 34.3,
+        "frames": 480
       },
       "face": {
-        "avg": 16.65,
+        "avg": 16.68,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 32.1,
-        "frames": 481
+        "max": 27.7,
+        "frames": 480
       },
       "close12": {
-        "avg": 16.65,
+        "avg": 16.63,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 16.9,
+        "p99": 16.9,
+        "max": 17.1,
         "frames": 361
       },
       "startLod": 6,
-      "faceLod": 6,
+      "faceLod": 8,
       "close12Lod": 12,
       "scene": {
-        "triangles": 79074,
+        "triangles": 79062,
         "meshes": 12,
         "lights": {
           "directional": 1,
@@ -124,12 +125,12 @@
           "spot": 0
         },
         "shadowMapSize": 1024,
-        "drawCalls": 16,
-        "renderTriangles": 90386
+        "drawCalls": 18,
+        "renderTriangles": 90422
       },
       "stats": {
-        "calls": 16,
-        "triangles": 90386,
+        "calls": 18,
+        "triangles": 90422,
         "dpr": 2,
         "size": [
           780,
@@ -137,14 +138,15 @@
         ]
       },
       "bunny": {
-        "triangles": 71500,
+        "triangles": 71488,
         "draws": 6,
         "meshes": 6,
         "materials": [
           "Eye_Black",
-          "Eye_Highlight",
           "Fur_Coat",
-          "Fur_Shell"
+          "Fur_Shell",
+          "Mouth_Inner",
+          "Nose_Leather"
         ],
         "textureBytes": 10485760
       },
@@ -170,24 +172,24 @@
         "frames": 481
       },
       "face": {
-        "avg": 16.7,
+        "avg": 16.68,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 28.4,
+        "max": 33.9,
         "frames": 480
       },
       "close12": {
-        "avg": 16.62,
+        "avg": 16.64,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 16.9,
+        "max": 26.3,
         "frames": 361
       },
       "startLod": 6,
-      "faceLod": 6,
+      "faceLod": 8,
       "close12Lod": 12,
       "scene": {
-        "triangles": 79074,
+        "triangles": 79062,
         "meshes": 12,
         "lights": {
           "directional": 1,
@@ -197,12 +199,12 @@
           "spot": 0
         },
         "shadowMapSize": 1024,
-        "drawCalls": 16,
-        "renderTriangles": 90386
+        "drawCalls": 18,
+        "renderTriangles": 90422
       },
       "stats": {
-        "calls": 16,
-        "triangles": 90386,
+        "calls": 18,
+        "triangles": 90422,
         "dpr": 2,
         "size": [
           1170,
@@ -210,14 +212,15 @@
         ]
       },
       "bunny": {
-        "triangles": 71500,
+        "triangles": 71488,
         "draws": 6,
         "meshes": 6,
         "materials": [
           "Eye_Black",
-          "Eye_Highlight",
           "Fur_Coat",
-          "Fur_Shell"
+          "Fur_Shell",
+          "Mouth_Inner",
+          "Nose_Leather"
         ],
         "textureBytes": 10485760
       },

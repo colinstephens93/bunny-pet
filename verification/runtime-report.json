@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T14:52:59.051Z",
+  "generatedAt": "2026-11-29T15:18:17.992Z",
   "base": "http://127.0.0.1:5199/?verify=1",
   "environment": {
     "machine": "LAPTOP-AJ19TD1U",
@@ -14,15 +14,15 @@
   },
   "glb": {
     "path": "public/bunny_lop.glb",
-    "bytes": 2414768,
-    "sha256": "8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315",
-    "workingGitBlob": "32294d3abc8bfdfdb6d8e7f057bad5ecf30f98e5",
-    "headGitBlob": "32294d3abc8bfdfdb6d8e7f057bad5ecf30f98e5",
+    "bytes": 2387836,
+    "sha256": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
+    "workingGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
+    "headGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
     "unmodified": true,
     "maxBytes": 2621440
   },
   "fringe": {
-    "generatedAt": "2026-11-29T14:52:59.050Z",
+    "generatedAt": "2026-11-29T15:18:17.992Z",
     "base": "http://127.0.0.1:5199/?verify=1",
     "threshold": 3,
     "background": "#FF00FF",
@@ -49,17 +49,17 @@
           0,
           255
         ],
-        "p95": 5,
+        "p95": 6,
         "median": 0,
-        "samples": 1500,
-        "leftSamples": 750,
-        "rightSamples": 750,
-        "meanCoverage": 0.582686,
-        "foregroundPixels": 596670,
+        "samples": 1502,
+        "leftSamples": 751,
+        "rightSamples": 751,
+        "meanCoverage": 0.595143,
+        "foregroundPixels": 609426,
         "bbox": {
-          "x": 165,
+          "x": 151,
           "y": 47,
-          "w": 985,
+          "w": 1013,
           "h": 753
         },
         "gated": true,
@@ -85,18 +85,18 @@
           0,
           255
         ],
-        "p95": 3,
+        "p95": 5,
         "median": 0,
-        "samples": 1228,
-        "leftSamples": 614,
-        "rightSamples": 614,
-        "meanCoverage": 0.253287,
-        "foregroundPixels": 333488,
+        "samples": 2530,
+        "leftSamples": 1265,
+        "rightSamples": 1265,
+        "meanCoverage": 0.70399,
+        "foregroundPixels": 926901,
         "bbox": {
-          "x": 47,
-          "y": 616,
-          "w": 702,
-          "h": 617
+          "x": 0,
+          "y": 296,
+          "w": 780,
+          "h": 1271
         },
         "gated": false,
         "pass": true,
@@ -109,25 +109,25 @@
       "name": "GLB unmodified vs committed blob",
       "ok": true,
       "detail": {
-        "working": "32294d3abc8bfdfdb6d8e7f057bad5ecf30f98e5",
-        "head": "32294d3abc8bfdfdb6d8e7f057bad5ecf30f98e5"
+        "working": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
+        "head": "471bb046d0788fbd8ff7635da2fcd7867e439e57"
       }
     },
     {
       "name": "GLB SHA-256 matches the pinned v2 asset",
       "ok": true,
       "detail": {
-        "expected": "8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315",
-        "actual": "8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315"
+        "expected": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
+        "actual": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
       }
     },
     {
       "name": "GLB size <= 2.5 MB",
       "ok": true,
       "detail": {
-        "bytes": 2414768,
+        "bytes": 2387836,
         "maxBytes": 2621440,
-        "megabytes": 2.303
+        "megabytes": 2.277
       }
     },
     {
@@ -167,21 +167,19 @@
             ]
           },
           {
-            "mesh": "Sphere.016",
+            "mesh": "Mouth_Inner",
             "primitive": 0,
             "attributes": [
               "POSITION",
-              "NORMAL",
-              "TEXCOORD_0"
+              "NORMAL"
             ]
           },
           {
-            "mesh": "Sphere.018",
+            "mesh": "Nose_Leather",
             "primitive": 0,
             "attributes": [
               "POSITION",
-              "NORMAL",
-              "TEXCOORD_0"
+              "NORMAL"
             ]
           },
           {
@@ -267,8 +265,8 @@
       "name": "DPR 1 at 1280x800",
       "ok": true,
       "detail": {
-        "calls": 16,
-        "triangles": 69586,
+        "calls": 18,
+        "triangles": 69622,
         "dpr": 1,
         "size": [
           1280,
@@ -279,12 +277,12 @@
     {
       "name": "Draw calls <= 24 at rest",
       "ok": true,
-      "detail": 16
+      "detail": 18
     },
     {
       "name": "Scene triangles <= 120,000",
       "ok": true,
-      "detail": 79074
+      "detail": 79062
     },
     {
       "name": "One shadow-casting directional light at 1024",
@@ -340,9 +338,10 @@
         ],
         "materials": [
           "Eye_Black",
-          "Eye_Highlight",
           "Fur_Coat",
-          "Fur_Shell"
+          "Fur_Shell",
+          "Mouth_Inner",
+          "Nose_Leather"
         ]
       }
     },
@@ -350,14 +349,15 @@
       "name": "Bunny budget: triangles <= 80,000 and draws <= 10",
       "ok": true,
       "detail": {
-        "triangles": 71500,
+        "triangles": 71488,
         "draws": 6,
         "meshes": 6,
         "materials": [
           "Eye_Black",
-          "Eye_Highlight",
           "Fur_Coat",
-          "Fur_Shell"
+          "Fur_Shell",
+          "Mouth_Inner",
+          "Nose_Leather"
         ],
         "textureBytes": 10485760,
         "maxTriangles": 80000,
@@ -365,11 +365,11 @@
       }
     },
     {
-      "name": "Bunny totals exactly 71,500 tris (5,200 cage + 62,400 shells + 3,840 eyes + 60 catchlights)",
+      "name": "Bunny totals exactly 71,488 tris (5,200 cage + 62,400 shells + 3,840 eyes + 24 nose + 24 mouth)",
       "ok": true,
       "detail": {
-        "triangles": 71500,
-        "expected": 71500
+        "triangles": 71488,
+        "expected": 71488
       }
     },
     {
@@ -414,7 +414,7 @@
           {
             "name": "Idle",
             "weight": 0.417,
-            "time": 0.117
+            "time": 0.14
           },
           {
             "name": "Melt",
@@ -430,14 +430,14 @@
       "detail": {
         "tips": [
           [
-            0.2257,
-            0.396,
-            0.0616
+            0.2268,
+            0.3968,
+            0.0642
           ],
           [
-            -0.2528,
-            0.4043,
-            0.0737
+            -0.2537,
+            0.4054,
+            0.0764
           ]
         ],
         "cushionTop": 0.18,
@@ -454,7 +454,7 @@
         {
           "name": "Idle",
           "weight": 1,
-          "time": 2.117
+          "time": 2.157
         }
       ]
     },
@@ -531,7 +531,7 @@
             {
               "name": "Hop",
               "weight": 0.444,
-              "time": 0.667
+              "time": 0.65
             },
             {
               "name": "Munch",
@@ -616,17 +616,17 @@
     {
       "name": "Heart particles appear at high contentment",
       "ok": true,
-      "detail": 2
+      "detail": 3
     },
     {
       "name": "Heart particles <= 12 alive",
       "ok": true,
-      "detail": 2
+      "detail": 3
     },
     {
       "name": "Draw calls <= 24 with accessories + hearts",
       "ok": true,
-      "detail": 20
+      "detail": 22
     },
     {
       "name": "Drag on the empty room orbits",
@@ -649,8 +649,8 @@
             0
           ],
           "radius": 1.34,
-          "theta": -0.5489764127338513,
-          "phi": 1.2603070761798445
+          "theta": -0.5489761719379335,
+          "phi": 1.26030714841862
         }
       }
     },
@@ -662,7 +662,7 @@
           0.05,
           0.05
         ],
-        "contentment": 5.3
+        "contentment": 5.6
       }
     },
     {
@@ -670,7 +670,7 @@
       "ok": true,
       "detail": {
         "before": 1.34,
-        "after": 0.9829723018619252
+        "after": 0.9829769645078343
       }
     },
     {
@@ -691,7 +691,7 @@
         },
         "moments": {
           "Sneeze": 1,
-          "HeadTilt": 1,
+          "HeadTilt": 2,
           "Groom": 1,
           "Hop": 2
         }
@@ -701,24 +701,24 @@
       "name": "Avg frame <= 16.7 ms at 1280x800 DPR1",
       "ok": true,
       "detail": {
-        "avg": 16.63,
+        "avg": 16.67,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 17,
-        "frames": 361
+        "p99": 16.9,
+        "max": 35,
+        "frames": 360
       }
     },
     {
       "name": "p99 frame <= 25 ms at 1280x800 DPR1",
       "ok": true,
-      "detail": 16.8
+      "detail": 16.9
     },
     {
       "name": "Phone DPR is capped at 2",
       "ok": true,
       "detail": {
-        "calls": 16,
-        "triangles": 59186,
+        "calls": 18,
+        "triangles": 59222,
         "dpr": 2,
         "size": [
           780,
@@ -753,23 +753,23 @@
     {
       "name": "Phone draw calls <= 24",
       "ok": true,
-      "detail": 16
+      "detail": 18
     },
     {
       "name": "Avg frame <= 16.7 ms at 390x844 DPR2",
       "ok": true,
       "detail": {
-        "avg": 16.65,
+        "avg": 16.62,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 16.9,
+        "p99": 16.9,
+        "max": 17,
         "frames": 361
       }
     },
     {
       "name": "p99 frame <= 25 ms at 390x844 DPR2",
       "ok": true,
-      "detail": 16.8
+      "detail": 16.9
     },
     {
       "name": "Fur fringe p95 >= 3 device px at 1280x800",
@@ -779,14 +779,14 @@
         "suiteError": null,
         "desktop": {
           "error": null,
-          "p95": 5,
+          "p95": 6,
           "median": 0,
-          "samples": 1500,
-          "meanCoverage": 0.582686,
+          "samples": 1502,
+          "meanCoverage": 0.595143,
           "bbox": {
-            "x": 165,
+            "x": 151,
             "y": 47,
-            "w": 985,
+            "w": 1013,
             "h": 753
           },
           "pixelSource": "createImageBitmap+OffscreenCanvas",
@@ -798,15 +798,15 @@
         },
         "phone": {
           "error": null,
-          "p95": 3,
+          "p95": 5,
           "median": 0,
-          "samples": 1228,
-          "meanCoverage": 0.253287,
+          "samples": 2530,
+          "meanCoverage": 0.70399,
           "bbox": {
-            "x": 47,
-            "y": 616,
-            "w": 702,
-            "h": 617
+            "x": 0,
+            "y": 296,
+            "w": 780,
+            "h": 1271
           },
           "pixelSource": "createImageBitmap+OffscreenCanvas",
           "backgroundSampled": [
@@ -826,10 +826,10 @@
   "measurements": {
     "glb": {
       "path": "public/bunny_lop.glb",
-      "bytes": 2414768,
-      "sha256": "8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315",
-      "workingGitBlob": "32294d3abc8bfdfdb6d8e7f057bad5ecf30f98e5",
-      "headGitBlob": "32294d3abc8bfdfdb6d8e7f057bad5ecf30f98e5",
+      "bytes": 2387836,
+      "sha256": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
+      "workingGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
+      "headGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
       "unmodified": true,
       "maxBytes": 2621440
     },
@@ -883,35 +883,33 @@
           "triangles": 1920
         },
         {
-          "mesh": "Sphere.016",
+          "mesh": "Mouth_Inner",
           "primitive": 0,
           "material": 2,
-          "materialName": "Eye_Highlight",
+          "materialName": "Mouth_Inner",
           "alphaMode": "OPAQUE",
           "attributes": [
             "POSITION",
-            "NORMAL",
-            "TEXCOORD_0"
+            "NORMAL"
           ],
-          "triangles": 30
+          "triangles": 24
         },
         {
-          "mesh": "Sphere.018",
+          "mesh": "Nose_Leather",
           "primitive": 0,
-          "material": 2,
-          "materialName": "Eye_Highlight",
+          "material": 3,
+          "materialName": "Nose_Leather",
           "alphaMode": "OPAQUE",
           "attributes": [
             "POSITION",
-            "NORMAL",
-            "TEXCOORD_0"
+            "NORMAL"
           ],
-          "triangles": 30
+          "triangles": 24
         },
         {
           "mesh": "BunnyFurMesh",
           "primitive": 0,
-          "material": 3,
+          "material": 4,
           "materialName": "Fur_Shell",
           "alphaMode": "BLEND",
           "attributes": [
@@ -939,8 +937,8 @@
     },
     "initial": {
       "stats": {
-        "calls": 16,
-        "triangles": 69586,
+        "calls": 18,
+        "triangles": 69622,
         "dpr": 1,
         "size": [
           1280,
@@ -948,7 +946,7 @@
         ]
       },
       "sceneStats": {
-        "triangles": 79074,
+        "triangles": 79062,
         "meshes": 12,
         "lights": {
           "directional": 1,
@@ -958,8 +956,8 @@
           "spot": 0
         },
         "shadowMapSize": 1024,
-        "drawCalls": 16,
-        "renderTriangles": 69586
+        "drawCalls": 18,
+        "renderTriangles": 69622
       },
       "camera": {
         "target": [
@@ -975,7 +973,7 @@
         {
           "name": "Idle",
           "weight": 1,
-          "time": 0.951
+          "time": 0.973
         }
       ]
     },
@@ -1038,11 +1036,11 @@
         "Leg_FL_Upper",
         "Leg_FR",
         "Leg_FR_Upper",
+        "Mouth_Inner",
         "Neck",
+        "Nose_Leather",
         "Root",
         "Scene",
-        "Sphere003",
-        "Sphere004",
         "Spine",
         "Tail",
         "bow",
@@ -1050,9 +1048,10 @@
       ],
       "materials": [
         "Eye_Black",
-        "Eye_Highlight",
         "Fur_Coat",
-        "Fur_Shell"
+        "Fur_Shell",
+        "Mouth_Inner",
+        "Nose_Leather"
       ],
       "missingBones": [],
       "extraBones": [],
@@ -1060,14 +1059,15 @@
       "extraClips": []
     },
     "bunnyStats": {
-      "triangles": 71500,
+      "triangles": 71488,
       "draws": 6,
       "meshes": 6,
       "materials": [
         "Eye_Black",
-        "Eye_Highlight",
         "Fur_Coat",
-        "Fur_Shell"
+        "Fur_Shell",
+        "Mouth_Inner",
+        "Nose_Leather"
       ],
       "textureBytes": 10485760
     },
@@ -1080,7 +1080,7 @@
         {
           "name": "Idle",
           "weight": 0.417,
-          "time": 0.117
+          "time": 0.14
         },
         {
           "name": "Melt",
@@ -1092,14 +1092,14 @@
     "earTips": {
       "tips": [
         [
-          0.2257,
-          0.396,
-          0.0616
+          0.2268,
+          0.3968,
+          0.0642
         ],
         [
-          -0.2528,
-          0.4043,
-          0.0737
+          -0.2537,
+          0.4054,
+          0.0764
         ]
       ],
       "cushionTop": 0.18,
@@ -1187,7 +1187,7 @@
             {
               "name": "Hop",
               "weight": 0.444,
-              "time": 0.667
+              "time": 0.65
             },
             {
               "name": "Munch",
@@ -1244,12 +1244,12 @@
       "hat": true
     },
     "hearts": {
-      "alive": 2,
-      "calls": 20
+      "alive": 3,
+      "calls": 22
     },
     "persistence": {
       "dress": "{\"bow\":true,\"hat\":true}",
-      "moments": "{\"Sneeze\":1,\"HeadTilt\":1,\"Groom\":1,\"Hop\":2}",
+      "moments": "{\"Sneeze\":1,\"HeadTilt\":2,\"Groom\":1,\"Hop\":2}",
       "accessories": {
         "bow": true,
         "hat": true
@@ -1257,17 +1257,17 @@
     },
     "fps": {
       "desktop": {
-        "avg": 16.63,
+        "avg": 16.67,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 17,
-        "frames": 361
+        "p99": 16.9,
+        "max": 35,
+        "frames": 360
       },
       "phone": {
-        "avg": 16.65,
+        "avg": 16.62,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 16.9,
+        "p99": 16.9,
+        "max": 17,
         "frames": 361
       }
     },
@@ -1276,7 +1276,7 @@
         "ready": true,
         "started": true,
         "paused": false,
-        "time": 0.925,
+        "time": 0.923,
         "contentment": 0,
         "meltActive": false,
         "meltCharge": 0,
@@ -1288,7 +1288,7 @@
           {
             "name": "Idle",
             "weight": 1,
-            "time": 0.925
+            "time": 0.923
           }
         ],
         "reaction": null,
@@ -1311,14 +1311,14 @@
           "phi": 1.4
         },
         "render": {
-          "calls": 16,
-          "triangles": 59186
+          "calls": 18,
+          "triangles": 59222
         },
         "shellLod": 6
       },
       "stats": {
-        "calls": 16,
-        "triangles": 59186,
+        "calls": 18,
+        "triangles": 59222,
         "dpr": 2,
         "size": [
           780,
@@ -1326,7 +1326,7 @@
         ]
       },
       "scene": {
-        "triangles": 79074,
+        "triangles": 79062,
         "meshes": 12,
         "lights": {
           "directional": 1,
@@ -1336,8 +1336,8 @@
           "spot": 0
         },
         "shadowMapSize": 1024,
-        "drawCalls": 16,
-        "renderTriangles": 59186
+        "drawCalls": 18,
+        "renderTriangles": 59222
       },
       "menu": {
         "w": 56,
@@ -1348,7 +1348,7 @@
       "overlay": "none"
     },
     "fringe": {
-      "generatedAt": "2026-11-29T14:52:59.050Z",
+      "generatedAt": "2026-11-29T15:18:17.992Z",
       "base": "http://127.0.0.1:5199/?verify=1",
       "threshold": 3,
       "background": "#FF00FF",
@@ -1375,17 +1375,17 @@
             0,
             255
           ],
-          "p95": 5,
+          "p95": 6,
           "median": 0,
-          "samples": 1500,
-          "leftSamples": 750,
-          "rightSamples": 750,
-          "meanCoverage": 0.582686,
-          "foregroundPixels": 596670,
+          "samples": 1502,
+          "leftSamples": 751,
+          "rightSamples": 751,
+          "meanCoverage": 0.595143,
+          "foregroundPixels": 609426,
           "bbox": {
-            "x": 165,
+            "x": 151,
             "y": 47,
-            "w": 985,
+            "w": 1013,
             "h": 753
           },
           "gated": true,
@@ -1411,18 +1411,18 @@
             0,
             255
           ],
-          "p95": 3,
+          "p95": 5,
           "median": 0,
-          "samples": 1228,
-          "leftSamples": 614,
-          "rightSamples": 614,
-          "meanCoverage": 0.253287,
-          "foregroundPixels": 333488,
+          "samples": 2530,
+          "leftSamples": 1265,
+          "rightSamples": 1265,
+          "meanCoverage": 0.70399,
+          "foregroundPixels": 926901,
           "bbox": {
-            "x": 47,
-            "y": 616,
-            "w": 702,
-            "h": 617
+            "x": 0,
+            "y": 296,
+            "w": 780,
+            "h": 1271
           },
           "gated": false,
           "pass": true,
