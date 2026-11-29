@@ -1,6 +1,6 @@
 {
   "url": "https://colinstephens93.github.io/bunny-pet/",
-  "checkedAt": "2026-11-29T06:07:27.285Z",
+  "checkedAt": "2026-11-29T15:31:52.740Z",
   "checks": [
     {
       "name": "Live URL responds 200",
@@ -28,12 +28,12 @@
     {
       "name": "Live draw calls <= 24",
       "ok": true,
-      "detail": 15
+      "detail": 18
     },
     {
       "name": "Live unique scene triangles <= 120,000",
       "ok": true,
-      "detail": 16674
+      "detail": 79062
     },
     {
       "name": "Live GLB is served",
@@ -44,16 +44,16 @@
       "name": "Local GLB matches the pinned v2 asset",
       "ok": true,
       "detail": {
-        "expected": "e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29",
-        "actual": "e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29"
+        "expected": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
+        "actual": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
       }
     },
     {
       "name": "Live GLB hash matches the committed asset",
       "ok": true,
       "detail": {
-        "local": "e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29",
-        "live": "e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29"
+        "local": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
+        "live": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
       }
     },
     {
@@ -65,8 +65,8 @@
       "name": "Live phone DPR 2 and ready",
       "ok": true,
       "detail": {
-        "calls": 15,
-        "triangles": 27986,
+        "calls": 18,
+        "triangles": 59222,
         "dpr": 2,
         "size": [
           780,
@@ -84,13 +84,13 @@
   "state": {
     "contentment": 0,
     "render": {
-      "calls": 15,
-      "triangles": 27986
+      "calls": 18,
+      "triangles": 69622
     }
   },
   "scene": {
-    "triangles": 16674,
-    "meshes": 11,
+    "triangles": 79062,
+    "meshes": 12,
     "lights": {
       "directional": 1,
       "hemisphere": 1,
@@ -99,13 +99,13 @@
       "spot": 0
     },
     "shadowMapSize": 1024,
-    "drawCalls": 15,
-    "renderTriangles": 27986
+    "drawCalls": 18,
+    "renderTriangles": 69622
   },
   "glb": {
-    "pinnedSha": "e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29",
-    "localSha": "e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29",
-    "liveSha": "e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29"
+    "pinnedSha": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
+    "localSha": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
+    "liveSha": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
   },
   "errors": []
 }

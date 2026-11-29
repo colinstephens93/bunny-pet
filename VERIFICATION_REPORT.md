@@ -97,8 +97,8 @@ rounds.
 | Rendered triangles | — | 69,622 (includes the shadow pass) |
 | GLB size | ≤ 2.5 MB | **2,387,836 B (2.277 MiB)** |
 | GPU texture memory | mid phone | 10,485,760 B (10 MiB, no mips counted) |
-| Frame time 1280×800 DPR1 | avg ≤ 16.7, p99 ≤ 25 | avg **16.65**, p99 **16.9** |
-| Frame time 390×844 DPR2 | avg ≤ 16.7, p99 ≤ 25 | avg **16.66**, p99 **16.9** |
+| Frame time 1280×800 DPR1 | avg ≤ 16.7, p99 ≤ 25 | avg **16.67**, p99 **16.8** |
+| Frame time 390×844 DPR2 | avg ≤ 16.7, p99 ≤ 25 | avg **16.62**, p99 **16.8** |
 
 ## 3. The fringe gate
 
