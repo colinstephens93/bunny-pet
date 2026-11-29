@@ -1,0 +1,61 @@
+{
+  "round": "stage2-fix-round (round 3 critic)",
+  "glb": {
+    "sha256": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+    "bytes": 2423272,
+    "megabytes": 2.311
+  },
+  "eyes": {
+    "left": {
+      "x0": 430,
+      "x1": 462,
+      "y0": 281,
+      "y1": 328,
+      "w": 33,
+      "h": 48,
+      "aspect": 1.45
+    },
+    "right": {
+      "x0": 792,
+      "x1": 824,
+      "y0": 280,
+      "y1": 328,
+      "w": 33,
+      "h": 49,
+      "aspect": 1.48
+    },
+    "silhouette_bbox_w": 1002,
+    "normalised_width_pct": 3.29,
+    "reference_pct": "2.8-3.2"
+  },
+  "muzzle_artefact": {
+    "status": "removed at source (no light albedo patch; geometry clay render smooth)",
+    "edge_sd_muzzle": 2.736,
+    "edge_sd_forehead_control": 1.571,
+    "edge_ratio": 1.74,
+    "round2_edge_ratio": 2.72
+  },
+  "fringe": {
+    "desktop_p95": 5,
+    "phone_p95": 4,
+    "threshold": 3,
+    "pass": true
+  },
+  "budgets": {
+    "draws_at_rest": 18,
+    "draws_accessories_hearts": 22,
+    "scene_triangles": 79062,
+    "bunny_triangles": 71488,
+    "bunny_draws": 6,
+    "texture_bytes": 10485760
+  },
+  "face_volume_mm": {
+    "muzzle_pad_proud_of_face_sides": 21,
+    "cheek_mound_proud_of_face_sides": 16
+  },
+  "contract": {
+    "bones": 21,
+    "clips": 10,
+    "eye_material_roughness": 0.62
+  }
+}

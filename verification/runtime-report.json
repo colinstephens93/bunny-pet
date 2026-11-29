@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T15:32:26.360Z",
+  "generatedAt": "2026-11-29T18:52:45.511Z",
   "base": "http://127.0.0.1:5199/?verify=1",
   "environment": {
     "machine": "LAPTOP-AJ19TD1U",
@@ -14,15 +14,15 @@
   },
   "glb": {
     "path": "public/bunny_lop.glb",
-    "bytes": 2387836,
-    "sha256": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
-    "workingGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
-    "headGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
+    "bytes": 2423272,
+    "sha256": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+    "workingGitBlob": "ffb177549a96ead9dc9d4351952777012cd42fd3",
+    "headGitBlob": "ffb177549a96ead9dc9d4351952777012cd42fd3",
     "unmodified": true,
     "maxBytes": 2621440
   },
   "fringe": {
-    "generatedAt": "2026-11-29T15:32:26.360Z",
+    "generatedAt": "2026-11-29T18:52:45.510Z",
     "base": "http://127.0.0.1:5199/?verify=1",
     "threshold": 3,
     "background": "#FF00FF",
@@ -51,16 +51,16 @@
         ],
         "p95": 6,
         "median": 0,
-        "samples": 1502,
-        "leftSamples": 751,
-        "rightSamples": 751,
-        "meanCoverage": 0.595179,
-        "foregroundPixels": 609463,
+        "samples": 1496,
+        "leftSamples": 748,
+        "rightSamples": 748,
+        "meanCoverage": 0.593839,
+        "foregroundPixels": 608091,
         "bbox": {
           "x": 152,
-          "y": 47,
+          "y": 49,
           "w": 1011,
-          "h": 753
+          "h": 751
         },
         "gated": true,
         "pass": true,
@@ -85,18 +85,18 @@
           0,
           255
         ],
-        "p95": 5,
+        "p95": 4,
         "median": 0,
         "samples": 2530,
         "leftSamples": 1265,
         "rightSamples": 1265,
-        "meanCoverage": 0.703907,
-        "foregroundPixels": 926792,
+        "meanCoverage": 0.703143,
+        "foregroundPixels": 925786,
         "bbox": {
           "x": 0,
           "y": 296,
           "w": 780,
-          "h": 1270
+          "h": 1271
         },
         "gated": false,
         "pass": true,
@@ -109,25 +109,25 @@
       "name": "GLB unmodified vs committed blob",
       "ok": true,
       "detail": {
-        "working": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
-        "head": "471bb046d0788fbd8ff7635da2fcd7867e439e57"
+        "working": "ffb177549a96ead9dc9d4351952777012cd42fd3",
+        "head": "ffb177549a96ead9dc9d4351952777012cd42fd3"
       }
     },
     {
       "name": "GLB SHA-256 matches the pinned v2 asset",
       "ok": true,
       "detail": {
-        "expected": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
-        "actual": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b"
+        "expected": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+        "actual": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5"
       }
     },
     {
       "name": "GLB size <= 2.5 MB",
       "ok": true,
       "detail": {
-        "bytes": 2387836,
+        "bytes": 2423272,
         "maxBytes": 2621440,
-        "megabytes": 2.277
+        "megabytes": 2.311
       }
     },
     {
@@ -414,7 +414,7 @@
           {
             "name": "Idle",
             "weight": 0.417,
-            "time": 0.115
+            "time": 0.12
           },
           {
             "name": "Melt",
@@ -430,14 +430,14 @@
       "detail": {
         "tips": [
           [
-            0.2257,
-            0.396,
-            0.0616
+            0.2266,
+            0.3967,
+            0.0641
           ],
           [
-            -0.2527,
-            0.4043,
-            0.0737
+            -0.2535,
+            0.4053,
+            0.0762
           ]
         ],
         "cushionTop": 0.18,
@@ -454,7 +454,7 @@
         {
           "name": "Idle",
           "weight": 1,
-          "time": 2.115
+          "time": 2.137
         }
       ]
     },
@@ -531,7 +531,7 @@
             {
               "name": "Hop",
               "weight": 0.444,
-              "time": 0.667
+              "time": 0.65
             },
             {
               "name": "Munch",
@@ -548,7 +548,7 @@
             {
               "name": "Munch",
               "weight": 1,
-              "time": 0.25
+              "time": 0.217
             }
           ]
         },
@@ -616,12 +616,12 @@
     {
       "name": "Heart particles appear at high contentment",
       "ok": true,
-      "detail": 2
+      "detail": 3
     },
     {
       "name": "Heart particles <= 12 alive",
       "ok": true,
-      "detail": 2
+      "detail": 3
     },
     {
       "name": "Draw calls <= 24 with accessories + hearts",
@@ -649,8 +649,8 @@
             0
           ],
           "radius": 1.34,
-          "theta": -0.5489750520994477,
-          "phi": 1.2603074843701656
+          "theta": -0.548974404579826,
+          "phi": 1.260307678626052
         }
       }
     },
@@ -662,7 +662,7 @@
           0.05,
           0.05
         ],
-        "contentment": 5.4
+        "contentment": 6
       }
     },
     {
@@ -670,7 +670,7 @@
       "ok": true,
       "detail": {
         "before": 1.34,
-        "after": 0.9829723018619252
+        "after": 0.9829746319026522
       }
     },
     {
@@ -691,7 +691,7 @@
         },
         "moments": {
           "Sneeze": 1,
-          "HeadTilt": 2,
+          "HeadTilt": 1,
           "Groom": 1,
           "Hop": 2
         }
@@ -701,17 +701,17 @@
       "name": "Avg frame <= 16.7 ms at 1280x800 DPR1",
       "ok": true,
       "detail": {
-        "avg": 16.67,
+        "avg": 16.7,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 27.1,
+        "p99": 17,
+        "max": 36.8,
         "frames": 360
       }
     },
     {
       "name": "p99 frame <= 25 ms at 1280x800 DPR1",
       "ok": true,
-      "detail": 16.8
+      "detail": 17
     },
     {
       "name": "Phone DPR is capped at 2",
@@ -759,17 +759,17 @@
       "name": "Avg frame <= 16.7 ms at 390x844 DPR2",
       "ok": true,
       "detail": {
-        "avg": 16.62,
+        "avg": 16.65,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 16.9,
+        "p99": 16.9,
+        "max": 17,
         "frames": 361
       }
     },
     {
       "name": "p99 frame <= 25 ms at 390x844 DPR2",
       "ok": true,
-      "detail": 16.8
+      "detail": 16.9
     },
     {
       "name": "Fur fringe p95 >= 3 device px at 1280x800",
@@ -781,13 +781,13 @@
           "error": null,
           "p95": 6,
           "median": 0,
-          "samples": 1502,
-          "meanCoverage": 0.595179,
+          "samples": 1496,
+          "meanCoverage": 0.593839,
           "bbox": {
             "x": 152,
-            "y": 47,
+            "y": 49,
             "w": 1011,
-            "h": 753
+            "h": 751
           },
           "pixelSource": "createImageBitmap+OffscreenCanvas",
           "backgroundSampled": [
@@ -798,15 +798,15 @@
         },
         "phone": {
           "error": null,
-          "p95": 5,
+          "p95": 4,
           "median": 0,
           "samples": 2530,
-          "meanCoverage": 0.703907,
+          "meanCoverage": 0.703143,
           "bbox": {
             "x": 0,
             "y": 296,
             "w": 780,
-            "h": 1270
+            "h": 1271
           },
           "pixelSource": "createImageBitmap+OffscreenCanvas",
           "backgroundSampled": [
@@ -826,10 +826,10 @@
   "measurements": {
     "glb": {
       "path": "public/bunny_lop.glb",
-      "bytes": 2387836,
-      "sha256": "1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b",
-      "workingGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
-      "headGitBlob": "471bb046d0788fbd8ff7635da2fcd7867e439e57",
+      "bytes": 2423272,
+      "sha256": "2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5",
+      "workingGitBlob": "ffb177549a96ead9dc9d4351952777012cd42fd3",
+      "headGitBlob": "ffb177549a96ead9dc9d4351952777012cd42fd3",
       "unmodified": true,
       "maxBytes": 2621440
     },
@@ -973,7 +973,7 @@
         {
           "name": "Idle",
           "weight": 1,
-          "time": 0.932
+          "time": 0.937
         }
       ]
     },
@@ -1080,7 +1080,7 @@
         {
           "name": "Idle",
           "weight": 0.417,
-          "time": 0.115
+          "time": 0.12
         },
         {
           "name": "Melt",
@@ -1092,14 +1092,14 @@
     "earTips": {
       "tips": [
         [
-          0.2257,
-          0.396,
-          0.0616
+          0.2266,
+          0.3967,
+          0.0641
         ],
         [
-          -0.2527,
-          0.4043,
-          0.0737
+          -0.2535,
+          0.4053,
+          0.0762
         ]
       ],
       "cushionTop": 0.18,
@@ -1187,7 +1187,7 @@
             {
               "name": "Hop",
               "weight": 0.444,
-              "time": 0.667
+              "time": 0.65
             },
             {
               "name": "Munch",
@@ -1204,7 +1204,7 @@
             {
               "name": "Munch",
               "weight": 1,
-              "time": 0.25
+              "time": 0.217
             }
           ]
         },
@@ -1244,12 +1244,12 @@
       "hat": true
     },
     "hearts": {
-      "alive": 2,
+      "alive": 3,
       "calls": 22
     },
     "persistence": {
       "dress": "{\"bow\":true,\"hat\":true}",
-      "moments": "{\"Sneeze\":1,\"HeadTilt\":2,\"Groom\":1,\"Hop\":2}",
+      "moments": "{\"Sneeze\":1,\"HeadTilt\":1,\"Groom\":1,\"Hop\":2}",
       "accessories": {
         "bow": true,
         "hat": true
@@ -1257,17 +1257,17 @@
     },
     "fps": {
       "desktop": {
-        "avg": 16.67,
+        "avg": 16.7,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 27.1,
+        "p99": 17,
+        "max": 36.8,
         "frames": 360
       },
       "phone": {
-        "avg": 16.62,
+        "avg": 16.65,
         "p95": 16.8,
-        "p99": 16.8,
-        "max": 16.9,
+        "p99": 16.9,
+        "max": 17,
         "frames": 361
       }
     },
@@ -1276,7 +1276,7 @@
         "ready": true,
         "started": true,
         "paused": false,
-        "time": 0.922,
+        "time": 0.927,
         "contentment": 0,
         "meltActive": false,
         "meltCharge": 0,
@@ -1288,7 +1288,7 @@
           {
             "name": "Idle",
             "weight": 1,
-            "time": 0.922
+            "time": 0.927
           }
         ],
         "reaction": null,
@@ -1348,7 +1348,7 @@
       "overlay": "none"
     },
     "fringe": {
-      "generatedAt": "2026-11-29T15:32:26.360Z",
+      "generatedAt": "2026-11-29T18:52:45.510Z",
       "base": "http://127.0.0.1:5199/?verify=1",
       "threshold": 3,
       "background": "#FF00FF",
@@ -1377,16 +1377,16 @@
           ],
           "p95": 6,
           "median": 0,
-          "samples": 1502,
-          "leftSamples": 751,
-          "rightSamples": 751,
-          "meanCoverage": 0.595179,
-          "foregroundPixels": 609463,
+          "samples": 1496,
+          "leftSamples": 748,
+          "rightSamples": 748,
+          "meanCoverage": 0.593839,
+          "foregroundPixels": 608091,
           "bbox": {
             "x": 152,
-            "y": 47,
+            "y": 49,
             "w": 1011,
-            "h": 753
+            "h": 751
           },
           "gated": true,
           "pass": true,
@@ -1411,18 +1411,18 @@
             0,
             255
           ],
-          "p95": 5,
+          "p95": 4,
           "median": 0,
           "samples": 2530,
           "leftSamples": 1265,
           "rightSamples": 1265,
-          "meanCoverage": 0.703907,
-          "foregroundPixels": 926792,
+          "meanCoverage": 0.703143,
+          "foregroundPixels": 925786,
           "bbox": {
             "x": 0,
             "y": 296,
             "w": 780,
-            "h": 1270
+            "h": 1271
           },
           "gated": false,
           "pass": true,
