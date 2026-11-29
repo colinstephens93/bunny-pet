@@ -879,7 +879,8 @@ class Game {
 
   private mouthWorld(): THREE.Vector3 {
     if (!this.bunny) return new THREE.Vector3(0, 0.35, 0.2);
-    return this.bunny.model.localToWorld(new THREE.Vector3(0, 0.372, -0.315));
+    // Rebuilt muzzle: mouth at 53% of the 0.63-unit height, 0.26 forward.
+    return this.bunny.model.localToWorld(new THREE.Vector3(0, 0.335, -0.262));
   }
 
   private getFoodRestPosition(): THREE.Vector3 {

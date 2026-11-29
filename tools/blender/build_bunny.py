@@ -35,25 +35,27 @@ TARGET_TRIS = 5200     # body cage, inside the plan's 5,000-5,500
 # ---------------------------------------------------------------------------
 BODY_RINGS = [
     # (z,          half_x,  half_y,  y_off,  section exponent)
-    (0.040, 0.128, 0.150, 0.008, 2.30),
-    (0.075, 0.158, 0.178, 0.008, 2.30),
-    (0.115, 0.185, 0.200, 0.008, 2.35),
-    (0.160, 0.205, 0.218, 0.010, 2.40),
-    (0.205, 0.220, 0.230, 0.012, 2.40),
-    (0.255, 0.233, 0.240, 0.014, 2.40),
-    (0.305, 0.243, 0.245, 0.016, 2.40),
-    (0.355, 0.247, 0.244, 0.018, 2.40),
-    (0.400, 0.245, 0.238, 0.022, 2.38),
-    (0.440, 0.238, 0.230, 0.026, 2.36),
-    (0.475, 0.226, 0.220, 0.030, 2.32),
-    (0.505, 0.208, 0.208, 0.034, 2.28),
-    (0.532, 0.186, 0.190, 0.038, 2.24),
-    (0.556, 0.160, 0.168, 0.042, 2.18),
-    (0.578, 0.130, 0.142, 0.046, 2.12),
-    (0.598, 0.096, 0.110, 0.050, 2.06),
-    (0.614, 0.060, 0.072, 0.053, 2.02),
-    (0.626, 0.028, 0.036, 0.055, 2.00),
-    (0.630, 0.006, 0.010, 0.056, 2.00),
+    # Wide, low loaf: the crown is blunt rather than pointed and the base keeps
+    # its width, so the silhouette stays near-square like the reference.
+    (0.038, 0.150, 0.165, 0.008, 2.30),
+    (0.072, 0.176, 0.190, 0.008, 2.32),
+    (0.112, 0.198, 0.210, 0.008, 2.36),
+    (0.158, 0.216, 0.226, 0.010, 2.40),
+    (0.205, 0.230, 0.238, 0.012, 2.40),
+    (0.255, 0.242, 0.248, 0.014, 2.40),
+    (0.305, 0.250, 0.253, 0.016, 2.40),
+    (0.355, 0.254, 0.253, 0.018, 2.40),
+    (0.400, 0.252, 0.248, 0.020, 2.38),
+    (0.440, 0.246, 0.240, 0.024, 2.36),
+    (0.475, 0.236, 0.230, 0.028, 2.34),
+    (0.505, 0.223, 0.218, 0.032, 2.30),
+    (0.532, 0.207, 0.202, 0.036, 2.28),
+    (0.556, 0.188, 0.184, 0.040, 2.24),
+    (0.578, 0.165, 0.162, 0.044, 2.20),
+    (0.598, 0.136, 0.136, 0.048, 2.16),
+    (0.614, 0.102, 0.104, 0.052, 2.10),
+    (0.625, 0.062, 0.066, 0.055, 2.05),
+    (0.630, 0.014, 0.018, 0.057, 2.00),
 ]
 
 # One ear: centreline + per-station (half width in the drape plane, half
@@ -62,14 +64,16 @@ BODY_RINGS = [
 # and the tip stops at v ~ 0.13.
 EAR_PATH = [
     # (x,     y,     z,     half_w, half_t)
-    (0.048, 0.042, 0.556, 0.055, 0.030),
-    (0.115, 0.042, 0.520, 0.072, 0.036),
-    (0.168, 0.042, 0.462, 0.080, 0.039),
-    (0.205, 0.042, 0.380, 0.082, 0.039),
-    (0.230, 0.044, 0.290, 0.077, 0.036),
-    (0.247, 0.048, 0.200, 0.067, 0.031),
-    (0.256, 0.052, 0.130, 0.046, 0.022),
-    (0.252, 0.055, 0.082, 0.019, 0.011),
+    # Wide paddles that flare outward and stay broad down their length, so the
+    # ear's outer edge is the widest point of the silhouette (critic F5).
+    (0.048, 0.042, 0.556, 0.062, 0.030),
+    (0.118, 0.042, 0.518, 0.086, 0.039),
+    (0.172, 0.042, 0.460, 0.102, 0.043),
+    (0.208, 0.042, 0.378, 0.108, 0.043),
+    (0.234, 0.044, 0.288, 0.104, 0.040),
+    (0.252, 0.048, 0.198, 0.092, 0.034),
+    (0.260, 0.052, 0.128, 0.066, 0.025),
+    (0.256, 0.055, 0.080, 0.028, 0.013),
 ]
 
 
@@ -160,7 +164,11 @@ def build_ear(name, path, segments=24):
             c, s = math.cos(a), math.sin(a)
             sx = math.copysign(abs(c) ** 0.78, c)
             sy = math.copysign(abs(s) ** 1.30, s)
-            offset = side * (sx * half_w) + normal * (sy * half_t)
+            # dish the inner (head-facing) side: thinner there and drawn in,
+            # which the AO bake then darkens into a soft inner-ear fold
+            inner = sy < 0
+            thick = half_t * (0.52 if inner else 1.0)
+            offset = side * (sx * half_w) + normal * (sy * thick - (0.16 * half_t if inner else 0.0))
             verts.append(tuple(p + offset))
         rings.append(start)
     for r in range(len(rings) - 1):
@@ -250,12 +258,15 @@ def build_sculpt():
         parts.append(
             build_ellipsoid(
                 f"Cheek_{side}",
-                (sx * 0.082, 0.172, 0.362),
-                (0.096, 0.094, 0.082),
+                (sx * 0.088, 0.170, 0.352),
+                (0.112, 0.100, 0.090),
             )
         )
     # Muzzle pad, then the 3 mm nose bump (the reference has no pink nose ball).
-    parts.append(build_ellipsoid("Muzzle", (0.0, 0.198, 0.348), (0.074, 0.060, 0.048)))
+    parts.append(build_ellipsoid("Muzzle", (0.0, 0.196, 0.338), (0.084, 0.064, 0.052)))
+    # brow shelf: a soft fold over each eye so they sit in the face (critic F3)
+    for side, sx in (("L", -1), ("R", 1)):
+        parts.append(build_ellipsoid(f"Brow_{side}", (sx * 0.116, 0.192, 0.468), (0.062, 0.034, 0.019)))
     parts.append(build_ellipsoid("Nose", (0.0, 0.248, 0.394), (0.025, 0.022, 0.018), segments=20, rings=12))
 
     # Ears, hugging the head then flaring into the drape.
@@ -265,10 +276,10 @@ def build_sculpt():
 
     # Front paws, side by side under the chest, nearly touching.
     for side, sx in (("L", -1), ("R", 1)):
-        parts.append(build_ellipsoid(f"Paw_{side}", (sx * 0.075, 0.150, 0.042), (0.070, 0.098, 0.052)))
+        parts.append(build_ellipsoid(f"Paw_{side}", (sx * 0.080, 0.152, 0.044), (0.079, 0.104, 0.058)))
     # Hind feet, tucked out at the sides.
     for side, sx in (("L", -1), ("R", 1)):
-        parts.append(build_ellipsoid(f"Foot_{side}", (sx * 0.135, 0.005, 0.038), (0.058, 0.088, 0.042)))
+        parts.append(build_ellipsoid(f"Foot_{side}", (sx * 0.148, 0.005, 0.040), (0.072, 0.098, 0.050)))
     # Tail nub.
     parts.append(build_ellipsoid("Tail", (0.0, -0.200, 0.190), (0.050, 0.050, 0.045)))
 
@@ -284,7 +295,7 @@ def build_sculpt():
     return body
 
 
-def remesh_and_retopo(body, voxel=0.0055, smooth_iters=4, target_tris=TARGET_TRIS):
+def remesh_and_retopo(body, voxel=0.0050, smooth_iters=3, target_tris=TARGET_TRIS):
     bpy.context.view_layer.objects.active = body
     body.select_set(True)
 
@@ -467,8 +478,8 @@ def attach_to_head(ob, arm, desired_world):
     ob.matrix_basis = bone_parent_matrix(arm, "Head").inverted() @ desired_world
 
 
-def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.440, sink=0.0088,
-               eye_radii=(0.0126, 0.0168, 0.0136), hl_radii=(0.0060, 0.0060, 0.0060)):
+def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.440, sink=0.0082,
+               eye_radii=(0.0098, 0.0192, 0.0152), hl_radii=(0.0060, 0.0060, 0.0060)):
     """Drop the v2 eyeballs onto the new face: ray-cast the surface, sink them
     so only a bead shows, and shape the vertical teardrop with node scale.
 

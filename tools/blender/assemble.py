@@ -148,7 +148,7 @@ def build_material():
 
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nmap.location = (-320, -20)
-    nmap.inputs["Strength"].default_value = 0.85
+    nmap.inputs["Strength"].default_value = 0.55
     nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 

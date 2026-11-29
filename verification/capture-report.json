@@ -18,6 +18,10 @@
       "file": "verification\\shots\\capture-desktop-room.png"
     },
     {
+      "name": "desktop-facetight",
+      "file": "verification\\shots\\capture-desktop-facetight.png"
+    },
+    {
       "name": "desktop-melt",
       "file": "verification\\shots\\capture-desktop-melt.png"
     },
@@ -32,6 +36,10 @@
     {
       "name": "phone-room",
       "file": "verification\\shots\\capture-phone-room.png"
+    },
+    {
+      "name": "phone-facetight",
+      "file": "verification\\shots\\capture-phone-facetight.png"
     }
   ],
   "clips": [
@@ -41,7 +49,7 @@
       "sheet": "verification\\clips\\petting-to-melt-sheet.png",
       "frames": 16,
       "state": {
-        "contentment": 83.1,
+        "contentment": 79.8,
         "meltActive": true,
         "eyesClosedWeight": 0.92,
         "squishScaleY": 0.9999,
@@ -49,12 +57,12 @@
           {
             "name": "Melt",
             "weight": 1,
-            "time": 2
+            "time": 1.363
           }
         ],
-        "samples": 239
+        "samples": 207
       },
-      "durationMs": 15126
+      "durationMs": 15150
     },
     {
       "name": "feeding-carrot",
@@ -67,12 +75,12 @@
           {
             "name": "Munch",
             "weight": 1,
-            "time": 1.607
+            "time": 1.602
           }
         ],
         "reaction": "Munch"
       },
-      "durationMs": 3381,
+      "durationMs": 3358,
       "bitesSheet": "verification\\clips\\feeding-carrot-bites-sheet.png"
     },
     {
@@ -85,14 +93,14 @@
           {
             "name": "Idle",
             "weight": 1,
-            "time": 2.773
+            "time": 2.76
           }
         ],
         "moments": {
           "Sneeze": 1
         }
       },
-      "durationMs": 2917
+      "durationMs": 2925
     }
   ],
   "errors": []

@@ -32,7 +32,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 // the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
 // mouth; same bones and clip names, 1,884 triangles). That commit supersedes
 // BUILD_SPEC §0's freeze for this asset only; the pin moves with it.
-const PINNED_GLB_SHA256 = 'd0e45d013d31c0629e9d55e3e2360643133096a4605ada904efebb239cb08205';
+const PINNED_GLB_SHA256 = 'e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29';
 
 // Rig/asset contract for the rebuilt GLB. The game binds bones by name, finds
 // the eyes by material and blinks by scaling Eye_L/Eye_R, and the fur shell

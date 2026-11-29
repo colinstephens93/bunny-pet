@@ -10,18 +10,28 @@ This is a NEW project. The Bunny Forest garden (repo `bunny-forest`) is
 finished and live; do not modify it. Reuse its proven patterns where
 this spec says so (start overlay, verification harness, Pages deploy).
 
-## 0. The star (built — v2 approved, do not remodel)
+## 0. The star (built — Route 2b Stage 1, 2026-11-29)
 
 `public/bunny_lop.glb` is committed in this repo. The owner-approved v2
 remodel (commit `a754a1d`, 2026-11-28) replaced the original v1 model; v2
-is now the frozen hero asset for this project. Verified facts:
-- 1,884 triangles, 21 joints, 6 materials (Fur_Cream, Fur_Light, Pink,
-  Mouth, Eye_Black, Eye_Highlight), 231,012 bytes. No textures.
-- v2 changed the ears, muzzle and mouth: longer draped lop ears, a rounded
-  muzzle, and an attached mouth crease. Bones and clip names are unchanged
-  from v1.
-- SHA-256 `dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4`,
+was superseded on 2026-11-29 by the Route 2b **Stage 1** rebuild (commit
+`2609c6e`), which is now the hero asset. The v2 file is recoverable from
+git history at `a754a1d:public/bunny_lop.glb`. Verified facts:
+- 10,924 triangles in the file: a 5,200-triangle body cage, two 1,920-triangle
+  rounded eyes and two 30-triangle catchlights. 21 joints, 3 materials
+  (`Fur_Coat`, `Eye_Black`, `Eye_Highlight`), 1,029,928 bytes, 3 embedded
+  WebP textures (1024² albedo, 1024² normal, 512² roughness).
+- Stage 1 is the sculpt + baked-fur-map + re-skin pass from
+  `ASSET_RESEARCH.md` §6.1–6.8: re-skinned to the **unchanged** v2 armature,
+  so all 21 bone names and all 10 clip names are preserved and no clip was
+  re-animated.
+- The layered fur-shell pass (§6.4) is **Stage 2 and has not been built**.
+  `TEXCOORD_1` (`UVMap.001`) is present on the body primitive for it, and
+  `art/fur/bunny_fur_mask.png` is baked and waiting for it.
+- SHA-256 `d0e45d013d31c0629e9d55e3e2360643133096a4605ada904efebb239cb08205`,
   pinned by the verification harness.
+- Art source: `art/fur/*.png`; fully reproducible from `tools/blender/`
+  (`build_bunny.py` → `bake_maps.py` → `assemble.py`).
 - Bones include: Root, Spine, Chest, Neck, Head, Jaw, Tail, 4 legs
   (upper+lower), and per-ear 3-bone chains: Ear_L/Ear_Mid_L/Ear_Tip_L
   and Ear_R/Ear_Mid_R/Ear_Tip_R.

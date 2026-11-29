@@ -1,0 +1,83 @@
+{
+  "generatedAt": "2026-11-29T05:44:05.134Z",
+  "base": "http://127.0.0.1:5199/?verify=1",
+  "threshold": 3,
+  "background": "#FF00FF",
+  "foregroundDistance": 12,
+  "solidRun": 8,
+  "pass": false,
+  "viewports": {
+    "desktop": {
+      "name": "desktop",
+      "viewport": "1280x800 DPR 1",
+      "cssWidth": 1280,
+      "cssHeight": 800,
+      "dpr": 1,
+      "devicePixels": {
+        "width": 1280,
+        "height": 800,
+        "expectedWidth": 1280,
+        "expectedHeight": 800
+      },
+      "png": "verification/shots/face-tight-desktop.png",
+      "pixelSource": "createImageBitmap+OffscreenCanvas",
+      "backgroundSampled": [
+        255,
+        0,
+        255
+      ],
+      "p95": 0,
+      "median": 0,
+      "samples": 1462,
+      "leftSamples": 731,
+      "rightSamples": 731,
+      "meanCoverage": 0.467849,
+      "foregroundPixels": 479077,
+      "bbox": {
+        "x": 235,
+        "y": 69,
+        "w": 843,
+        "h": 731
+      },
+      "gated": true,
+      "pass": false,
+      "consoleErrors": []
+    },
+    "phone": {
+      "name": "phone",
+      "viewport": "390x844 DPR 2",
+      "cssWidth": 390,
+      "cssHeight": 844,
+      "dpr": 2,
+      "devicePixels": {
+        "width": 780,
+        "height": 1688,
+        "expectedWidth": 780,
+        "expectedHeight": 1688
+      },
+      "png": "verification/shots/face-tight-phone.png",
+      "pixelSource": "createImageBitmap+OffscreenCanvas",
+      "backgroundSampled": [
+        255,
+        0,
+        255
+      ],
+      "p95": 0,
+      "median": 0,
+      "samples": 1580,
+      "leftSamples": 790,
+      "rightSamples": 790,
+      "meanCoverage": 0.345217,
+      "foregroundPixels": 454527,
+      "bbox": {
+        "x": 5,
+        "y": 578,
+        "w": 775,
+        "h": 790
+      },
+      "gated": false,
+      "pass": false,
+      "consoleErrors": []
+    }
+  }
+}

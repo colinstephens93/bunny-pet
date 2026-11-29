@@ -27,7 +27,7 @@ export function createBow(): THREE.Mesh {
   const mesh = makeMesh(parts, accessoryMaterial, 'bow');
   mesh.castShadow = false;
   mesh.receiveShadow = true;
-  mesh.position.set(-0.12, 0.186, 0.065);
+  mesh.position.set(-0.104, 0.163, 0.056);
   mesh.rotation.set(0.1, -0.2, 0.55);
   mesh.scale.setScalar(0.58);
   return mesh;
@@ -60,7 +60,7 @@ export function createHat(): THREE.Mesh {
   const mesh = makeMesh(parts, accessoryMaterial, 'hat');
   mesh.castShadow = false;
   mesh.receiveShadow = true;
-  mesh.position.set(0.055, 0.208, -0.005);
+  mesh.position.set(0.048, 0.183, -0.004);
   mesh.rotation.set(-0.28, 0.08, 0.15);
   return mesh;
 }

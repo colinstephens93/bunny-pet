@@ -8,10 +8,11 @@ squishes, its ears sway, its eyes close and it melts. Feed it, dress it up, and
 collect its hidden reactions.
 
 Built with Three.js + TypeScript + Vite. The hero asset is the supplied
-`public/bunny_lop.glb` (v2 remodel: 1,884 triangles, 21 joints, 6 materials,
-unmodified);
+`public/bunny_lop.glb` (Route 2b Stage 1 rebuild: 10,924 triangles, 21 joints,
+3 materials, baked fur maps; see `ASSET_RESEARCH.md` §6 and BUILD_SPEC §0);
 every piece of scenery is procedural geometry with flat/vertex colours, and
-there are no image textures. No sound in v1.
+the only image textures are the hero bunny's one 1024² albedo, 1024² normal
+and 512² roughness map. No sound in v1.
 
 ```bash
 npm install
@@ -81,9 +82,9 @@ The full measured gate table and the independent visual critic reports are in
 
 ## At a glance
 
-- 60 fps target; DPR cap 2; 20 draw calls at rest (24 max with both accessories
-  and hearts), 9,458 unique scene triangles (16,466 rendered including the
-  shadow pass), 1,884-triangle hero asset.
+- 60 fps target; DPR cap 2; 15 draw calls at rest (19 max with both accessories
+  and hearts), 9,458 unique scene triangles (16,674 rendered including the
+  shadow pass), 10,924-triangle hero asset in 5 draws.
 - One directional light with a 1024Â² shadow map, plus hemisphere and ambient
   fill; a soft procedural window pool and wall glow.
 - Contentment rises at up to 6.4/s while stroking (scaled by smoothness), decays

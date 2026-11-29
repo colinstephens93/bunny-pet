@@ -52,17 +52,17 @@ export class CameraRig {
     // Portrait phones need a little more room: the bunny is wider than the
     // narrow horizontal field at the desktop distance.
     if (this.camera.aspect < 0.8 && name === 'start') {
-      this.applyPose({ target: new THREE.Vector3(0, 0.44, 0), radius: 1.8, theta: 0.05, phi: 1.4 });
+      this.applyPose({ target: new THREE.Vector3(0, 0.42, 0), radius: 2.24, theta: 0.05, phi: 1.4 });
       return;
     }
     if (this.camera.aspect < 0.8 && name === 'face') {
-      this.applyPose({ target: new THREE.Vector3(0, 0.52, 0.02), radius: 1.8, theta: 0.05, phi: 1.39 });
+      this.applyPose({ target: new THREE.Vector3(0, 0.50, 0.02), radius: 2.02, theta: 0.05, phi: 1.39 });
       return;
     }
     if (this.camera.aspect < 0.8 && name === 'faceTight') {
       // Portrait: match the same composition along the narrow axis, where the
       // head fills the width instead of the height.
-      this.applyPose({ target: new THREE.Vector3(0, 0.53, 0.07), radius: 1.95, theta: 0.05, phi: 1.46 });
+      this.applyPose({ target: new THREE.Vector3(0, 0.52, 0.07), radius: 2.12, theta: 0.05, phi: 1.46 });
       return;
     }
     this.applyPose(shot);

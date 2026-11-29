@@ -491,13 +491,15 @@ export class BunnyRig {
       // hack (`sign * 1.15`) is gone: it existed only to unfold v2's flaps and
       // would now flip the new ears up over the head. What is left is a gentle
       // outward roll plus the base -> mid -> tip lag that gives the drape life.
-      ear.rotation.y += sign * (0.08 + droop * 0.08 + this.earPushZ * 0.1) * w;
+      ear.rotation.y += sign * (0.08 + droop * 0.08 + this.earPushZ * 0.10) * w;
       ear.rotation.z += sign * (0.05 + droop * 0.10) * w;
       ear.rotation.x += this.earPushX * 0.12 * w;
-      mid.rotation.x += (idleX + this.earPushX * 0.4) * w;
-      mid.rotation.z += (idleZ + this.earPushZ * 0.25 - droop * 0.07) * w;
-      tip.rotation.x += (Math.sin(t * 1.15 + phase - 0.9) * 0.05 + this.earPushX * 0.25) * w;
-      tip.rotation.z += (Math.sin(t * 0.83 + phase * 1.3 - 0.8) * 0.04 + this.earPushZ * 0.2 - droop * 0.1) * w;
+      // Wider, heavier drapes: the mid and tip carry roughly double the old
+      // sway so the ear reads as a weighted flag rather than a rigid flap.
+      mid.rotation.x += (idleX * 1.9 + this.earPushX * 0.85) * w;
+      mid.rotation.z += (idleZ * 1.9 + this.earPushZ * 0.55 - droop * 0.12) * w;
+      tip.rotation.x += (Math.sin(t * 1.15 + phase - 0.9) * 0.085 + this.earPushX * 0.5) * w;
+      tip.rotation.z += (Math.sin(t * 0.83 + phase * 1.3 - 0.8) * 0.07 + this.earPushZ * 0.4 - droop * 0.16) * w;
     }
 
     // Head lean toward the stroke side, plus a dip when petted on the head.

@@ -259,6 +259,51 @@ def smooth_flow(flow, cover, passes=3, k=3):
     return out
 
 
+def flow_from_positions(pos, cover):
+    """Per-texel UV-space direction of the 3D comb field, plus the local texel
+    size in metres.
+
+    Deriving the flow from the baked position map (rather than from each
+    triangle's Jacobian) keeps it continuous across the surface: the previous
+    per-triangle version was piecewise constant, which stamped a 10-20 px
+    chevron repeat along the triangle edges.
+    """
+    P = pos.astype(np.float32)
+    dPu = np.zeros_like(P)
+    dPv = np.zeros_like(P)
+    dPu[:, 1:-1] = P[:, 2:] - P[:, :-2]
+    dPv[1:-1, :] = P[2:, :] - P[:-2, :]
+    dPu[:, 0] = dPu[:, 1]
+    dPu[:, -1] = dPu[:, -2]
+    dPv[0, :] = dPv[1, :]
+    dPv[-1, :] = dPv[-2, :]
+
+    c = comb_direction(P[..., 0].astype(np.float64), P[..., 1].astype(np.float64), P[..., 2].astype(np.float64)).astype(np.float32)
+
+    A = (dPu * dPu).sum(-1)
+    B = (dPu * dPv).sum(-1)
+    C = (dPv * dPv).sum(-1)
+    D = (dPu * c).sum(-1)
+    E = (dPv * c).sum(-1)
+    det = A * C - B * B
+    ok = (np.abs(det) > 1e-20) & cover
+    det = np.where(ok, det, 1.0)
+    a = (C * D - B * E) / det
+    b = (A * E - B * D) / det
+    uv_dir = np.stack([a, b], axis=-1)
+    length = np.linalg.norm(uv_dir, axis=-1, keepdims=True)
+    uv_dir = np.where(length > 1e-9, uv_dir / np.maximum(length, 1e-9), np.array([1.0, 0.0], dtype=np.float32))
+
+    # metres per texel along each UV axis, averaged to a local texel size
+    tu = np.linalg.norm(dPu, axis=-1)
+    tv = np.linalg.norm(dPv, axis=-1)
+    texel_m = 0.5 * (tu + tv)
+    # smooth the texel size so the strand frequency changes gently
+    texel_m = box_blur(texel_m[..., None], 5)[..., 0]
+    texel_m = np.where(cover, np.maximum(texel_m, 1e-5), 1.0)
+    return uv_dir.astype(np.float64), texel_m.astype(np.float64)
+
+
 def main():
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("BunnyBody"))
     log(f"baking {body.name}: {len(body.data.polygons)} tris, uv {[l.name for l in body.data.uv_layers]}")
@@ -266,26 +311,36 @@ def main():
     pos, nrm, cover, tri_n, uv, verts = rasterise(body, RES_ALBEDO)
     log(f"rasterised coverage {cover.mean():.3f}")
 
-    flow, fstrength = uv_to_3d_tangent(uv, verts, body.data, pos, nrm, RES_ALBEDO)
-    flow = smooth_flow(flow, cover)
-    log("flow field done (smoothed)")
+    flow, texel_m = flow_from_positions(pos, cover)
+    flow = smooth_flow(flow, cover, passes=2, k=3)
+    log("flow field done (per-texel, metric)")
 
     # ---- strand field -----------------------------------------------------
+    # Strand coordinates are in METRES (texel coordinate x local texel size), so
+    # the grain has the same physical scale on the ear island as on the cheek
+    # even though their texel densities differ.
     yy, xx = np.mgrid[0:RES_ALBEDO, 0:RES_ALBEDO]
     uvn = np.stack([xx / RES_ALBEDO, yy / RES_ALBEDO], axis=-1)
     d = flow
     perp = np.stack([-d[..., 1], d[..., 0]], axis=-1)
-    # across-strand coordinate: strand period ~2.6 texels at 1024
-    t = (uvn * perp).sum(axis=-1) * RES_ALBEDO
-    s = (uvn * d).sum(axis=-1) * RES_ALBEDO
-    wobble = value_noise(s * 0.010, t * 0.004, 3.1) - 0.5
-    phase = t / 2.2 + wobble * 0.55
-    stripes = 0.5 + 0.5 * np.sin(2.0 * math.pi * phase)
-    # per-strand id and random value
-    strand_id = np.floor(phase * 1.0)
-    strand_rand = np.clip(0.5 + 0.5 * np.sin(phase * 0.7 + value_noise(s * 0.02, t * 0.01, 7.0) * 6.28), 0.0, 1.0)
-    fine = value_noise(xx / 1.7, yy / 1.7, 11.0) - 0.5
-    along = value_noise(s * 0.018, t * 0.012, 5.5) - 0.5
+    along_tex = (uvn * d).sum(axis=-1) * RES_ALBEDO
+    across_tex = (uvn * perp).sum(axis=-1) * RES_ALBEDO
+    along_m = along_tex * texel_m
+    across_m = across_tex * texel_m
+
+    # anisotropic noise: slow along the comb, fast across it -> strands
+    strand = (
+        0.50 * value_noise(along_m / 0.0075, across_m / 0.0016, 3.7)
+        + 0.30 * value_noise(along_m / 0.0030, across_m / 0.0014, 8.1)
+        + 0.20 * value_noise(along_m / 0.0013, across_m / 0.0013, 13.3)
+    )
+    strand = np.clip((strand - 0.5) * 1.6 + 0.5, 0.0, 1.0)
+    # clumps: strands group into tufts with gaps between them
+    clump = value_noise(along_m / 0.021, across_m / 0.0065, 21.0)
+    clump = np.clip((clump - 0.5) * 1.4 + 0.5, 0.0, 1.0)
+    # a few guard hairs standing proud of the pile
+    guard = np.clip((value_noise(along_m / 0.010, across_m / 0.0022, 31.0) - 0.72) / 0.28, 0.0, 1.0)
+    fine = value_noise(xx / 1.35, yy / 1.35, 11.0) - 0.5
 
     # ---- albedo ----------------------------------------------------------
     base = srgb_to_linear(COLOUR_MEDIAN)
@@ -294,8 +349,10 @@ def main():
     under = srgb_to_linear(COLOUR_UNDER_EAR)
 
     px, py, pz = pos[..., 0], pos[..., 1], pos[..., 2]
-    value_term = 1.0 + 0.080 * (stripes - 0.5) * 2.0 + 0.055 * (strand_rand - 0.5) * 2.0
-    value_term *= 1.0 + 0.035 * (along * 2.0) + 0.030 * (fine * 2.0)
+    value_term = 1.0 + 0.055 * (strand - 0.5) * 2.0
+    value_term *= 1.0 + 0.050 * (clump - 0.5) * 2.0
+    value_term *= 1.0 + 0.030 * (fine * 2.0) + 0.06 * guard
+    strand_rand = np.clip(0.5 + 0.5 * np.sin((along_m / 0.0021) + (across_m / 0.0019) * 3.1), 0.0, 1.0)
     albedo = base[None, None, :] * value_term[..., None]
 
     # hue jitter +-6 degrees: mix toward a redder and a yellower variant
@@ -333,7 +390,7 @@ def main():
     nose = nose * np.clip((0.404 - pz) / 0.016, 0.0, 1.0) ** 0.7
     nose = nose[..., None]
     nose_col = srgb_to_linear((0x7A, 0x46, 0x34))
-    albedo = albedo * (1 - 0.46 * nose) + nose_col[None, None, :] * (0.46 * nose)
+    albedo = albedo * (1 - 0.44 * nose) + nose_col[None, None, :] * (0.44 * nose)
 
     # mouth: a faint shaded crease, not geometry (plan 6.1)
     # a shallow V under the nose, around z = 0.335, y at the face surface
@@ -345,7 +402,7 @@ def main():
         * np.clip((1.0 - np.abs(px) / 0.080), 0.0, 1.0)
         * np.clip((py - 0.14) / 0.06, 0.0, 1.0)
     )[..., None]
-    albedo = albedo * (1 - 0.24 * mouth_mask)
+    albedo = albedo * (1 - 0.20 * mouth_mask)
 
     # eye rims: a slightly darker ring so the bead reads as buried in fur
     for ex in (-0.114, 0.114):
@@ -362,29 +419,56 @@ def main():
     albedo = np.clip(albedo, 0.0, 1.0)
 
     # ---- normal map from the strand height -------------------------------
-    height = 0.65 * stripes + 0.35 * fine
-    dhdx = np.gradient(height, axis=1)
-    dhdy = np.gradient(height, axis=0)
-    strength_n = 0.85
-    nx = -dhdx * strength_n
-    ny = -dhdy * strength_n
+    # Muzzle relief authored into the height field: the sculpt's 3 mm features do
+    # not survive voxel remesh + smoothing, so the nose bump, philtrum, mouth
+    # crease and cheek mounds are carried by the normal map in 3D space. This is
+    # the "nose is a soft bump, mouth is shaded not modelled" rule from the plan.
+    face_front = np.clip((py - 0.14) / 0.06, 0.0, 1.0)
+    nose_h = np.exp(-(((px / 0.028) ** 2 + ((py - 0.252) / 0.032) ** 2 + ((pz - 0.388) / 0.022) ** 2)) * 1.6)
+    philtrum = np.exp(-(((px / 0.0055) ** 2 + ((pz - 0.356) / 0.022) ** 2)) * 1.2) * face_front
+    mouth_v = 0.340 - 0.011 * np.abs(px / 0.070) ** 1.3
+    mouth_h = np.exp(-(((pz - mouth_v) / 0.006) ** 2) * 1.4) * np.clip(1.0 - np.abs(px) / 0.080, 0.0, 1.0) * face_front
+    cheek_h = np.zeros_like(px)
+    for sx in (-0.088, 0.088):
+        cheek_h = cheek_h + np.exp(-(((px - sx) / 0.058) ** 2 + ((pz - 0.352) / 0.052) ** 2) * 1.2)
+    # Two height fields with independent slopes. The strand field is high
+    # frequency and low amplitude, the muzzle field is low frequency and must be
+    # scaled much harder or it disappears under the grain (this is why the nose
+    # and mouth read as a smudge instead of relief).
+    h_fur = 0.62 * strand + 0.26 * clump + 0.12 * fine
+    h_face = (
+        0.85 * nose_h * face_front
+        + 0.45 * cheek_h * face_front
+        - 0.34 * philtrum
+        - 0.30 * mouth_h
+    )
+    gxf = np.gradient(h_fur, axis=1)
+    gyf = np.gradient(h_fur, axis=0)
+    gxf_face = np.gradient(h_face, axis=1)
+    gyf_face = np.gradient(h_face, axis=0)
+    gmag = np.sqrt(gxf * gxf + gyf * gyf)
+    ref = np.percentile(gmag[cover], 95) if cover.any() else 1.0
+    k_fur = 0.42 / max(ref, 1e-9)
+    k_face = 7.5
+    nx = -(gxf * k_fur + gxf_face * k_face)
+    ny = -(gyf * k_fur + gyf_face * k_face)
     nz = np.ones_like(nx)
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
     normal_rgb = np.stack([nx / ln, ny / ln, nz / ln], axis=-1) * 0.5 + 0.5
 
     # ---- roughness -------------------------------------------------------
-    rough = 0.55 + 0.17 * (0.5 + 0.5 * (stripes - 0.5) * 2.0)
+    rough = 0.55 + 0.17 * (0.5 + 0.5 * (strand - 0.5) * 2.0)
     rough = rough * (1 - 0.10 * belly[..., 0])
     rough = rough * (1 - 0.30 * nose[..., 0]) - 0.04 * mouth_mask[..., 0]
     rough = np.clip(rough, 0.42, 0.74)
 
     # ---- fur mask (RGBA) --------------------------------------------------
     # A = strand coverage cells (sparse), RGB = root->tip tint
-    cells = value_noise(xx / 3.2, yy / 3.2, 21.0)
-    cov = np.clip((cells - 0.38) / 0.30, 0.0, 1.0) * (0.55 + 0.45 * stripes)
+    cells = value_noise(along_m / 0.0032, across_m / 0.0026, 41.0)
+    cov = np.clip((cells - 0.42) / 0.26, 0.0, 1.0) * (0.45 + 0.55 * strand) * (0.35 + 0.65 * clump)
     root = srgb_to_linear(COLOUR_DARK)
     tip = srgb_to_linear(COLOUR_LIT)
-    tint_mix = np.clip(0.5 + 0.5 * (stripes - 0.5) * 2.0 + 0.25 * (strand_rand - 0.5), 0.0, 1.0)[..., None]
+    tint_mix = np.clip(0.5 + 0.5 * (strand - 0.5) * 2.0 + 0.25 * (clump - 0.5) * 2.0, 0.0, 1.0)[..., None]
     tint = root[None, None, :] * (1 - tint_mix) + tip[None, None, :] * tint_mix
 
     # ---- write images ----------------------------------------------------

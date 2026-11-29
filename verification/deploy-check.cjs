@@ -18,7 +18,7 @@ const REPO = path.resolve(__dirname, '..');
 const LIVE = process.argv[2] || 'https://colinstephens93.github.io/bunny-pet/';
 const OUT = path.join(REPO, 'verification');
 // v2 hero asset (commit a754a1d) — pin moved per the owner-approved remodel.
-const PINNED_GLB_SHA256 = 'dfd2fb1c8f9af920ee929c76993604a34916903ac0d380091c417ae84f9e8ff4';
+const PINNED_GLB_SHA256 = 'e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29';
 const checks = [];
 function check(name, ok, detail) {
   checks.push({ name, ok, detail });
