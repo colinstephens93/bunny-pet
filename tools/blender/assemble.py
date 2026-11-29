@@ -407,8 +407,11 @@ def main():
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("BunnyBody"))
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     eyes = [o for o in bpy.data.objects if o.name in ("Eye_L", "Eye_R")]
-    highlights = [o for o in bpy.data.objects if o.name.startswith("Sphere.00")]
-    log(f"body {body.name} tris={len(body.data.polygons)} eyes={[e.name for e in eyes]} highlights={[h.name for h in highlights]}")
+    for ob in bpy.data.objects:
+        if ob.type == "MESH" and ob.name.startswith("Nose") and ob.name != "Nose_Leather":
+            ob.name = "Nose_Leather"
+    face_details = [o for o in bpy.data.objects if o.name in ("Nose_Leather", "Mouth_Inner")]
+    log(f"body {body.name} tris={len(body.data.polygons)} eyes={[e.name for e in eyes]} face={[f.name for f in face_details]}")
 
     # ---- AO folded into the albedo ---------------------------------------
     ao = bake_ao(body)
@@ -426,9 +429,11 @@ def main():
     # and the shell only needs it on the silhouette, so a 512 RGBA texture is
     # enough and keeps the GLB inside the plan's 2.5 MB target.
     mask_px, mw, mh = load_rgba(os.path.join(TEX, "bunny_fur_mask.png"))
+    # The fringe must read as under-fur, not a cream halo: darken the baked
+    # root->tip tint before it becomes the shell base colour.
     save_rgba(
         "bunny_shell.png",
-        box_downsample(mask_px[..., :3], 2),
+        np.clip(box_downsample(mask_px[..., :3], 2) * 0.80, 0.0, 1.0),
         box_downsample(mask_px[..., 3], 2),
     )
 
@@ -450,18 +455,19 @@ def main():
 
     # ---- export ----------------------------------------------------------
     bpy.ops.object.select_all(action="DESELECT")
-    for ob in [body, fur, arm, *eyes, *highlights]:
+    for ob in [body, fur, arm, *eyes, *face_details]:
         ob.select_set(True)
     bpy.context.view_layer.objects.active = arm
     export(OUT_GLB)
 
-    total_tris = len(body.data.polygons) + len(fur.data.polygons)
-    for ob in [*eyes, *highlights]:
-        total_tris += len(ob.data.polygons)
+    total_tris = 0
+    for ob in [body, fur, *eyes, *face_details]:
+        ob.data.calc_loop_triangles()
+        total_tris += len(ob.data.loop_triangles)
     report = {
         "body_tris": len(body.data.polygons),
         "shell_layers": 12,
-        "shell_tris": len(fur.data.polygons),
+        "shell_tris": len(fur.data.loop_triangles),
         "total_tris": total_tris,
         "skin": skin_info,
         "actions_stashed": stashed,

@@ -62,10 +62,10 @@ export class CameraRig {
       return;
     }
     if (this.camera.aspect < 0.8 && name === 'faceTight') {
-      // Portrait: match the same composition along the narrow axis, where the
-      // head fills the width instead of the height. Pulled back for the new
-      // ear width so the close-up does not touch the right edge.
-      this.applyPose({ target: new THREE.Vector3(0, 0.52, 0.07), radius: 2.50, theta: 0.05, phi: 1.46 });
+      // Portrait: a real head close-up (the old 2.1-2.5 m pull-back made the
+      // "face-tight" shot a second full-body shot). At 1.25 m the face fills
+      // the narrow axis and the shell LOD stays on the 12-layer rung.
+      this.applyPose({ target: new THREE.Vector3(0, 0.48, 0.06), radius: 1.25, theta: 0.05, phi: 1.46 });
       return;
     }
     this.applyPose(shot);

@@ -63,6 +63,8 @@ interface Feeding {
   type: FoodType;
   mesh: THREE.Mesh;
   elapsed: number;
+  /** Camera-forward at the moment the food was dropped (out of the face). */
+  dir: THREE.Vector3;
 }
 
 interface FoodReturn {
@@ -778,8 +780,9 @@ class Game {
   }
 
   private updateFood(dt: number): void {
-    // Three bites at 0.35 / 0.7 / 1.05 s. The carrot shrinks and the jaw and
-    // cheeks open on each bite, so feeding is not "a carrot stuck on the nose".
+    // Three bites at 0.35 / 0.7 / 1.05 s. The carrot is held in front of the
+    // lips, moves in on each bite, and shrinks with eased steps while the jaw,
+    // cheeks and inner-mouth slot open.
     let bite = 0;
     if (this.feeding) {
       const t = this.feeding.elapsed;
@@ -793,12 +796,21 @@ class Game {
       const feeding = this.feeding;
       feeding.elapsed += dt;
       const t = feeding.elapsed;
-      let scale = 1;
-      if (t >= 0.35) scale = 0.66;
-      if (t >= 0.7) scale = 0.33;
-      if (t >= 1.05) scale = 0.01;
-      feeding.mesh.scale.setScalar(Math.max(0.01, scale));
-      feeding.mesh.rotation.y += dt * 2.2;
+      const mouth = this.mouthWorld();
+      const outward = feeding.dir.clone().multiplyScalar(-0.075);
+      feeding.mesh.position
+        .copy(mouth)
+        .add(outward)
+        .add(new THREE.Vector3(0.025, 0.030, 0))
+        .addScaledVector(feeding.dir, 0.025 * bite);
+      // Held diagonally at the corner of the mouth so the nose and eyes stay
+      // visible while it is eaten.
+      feeding.mesh.rotation.z = 0.55;
+      feeding.mesh.rotation.y += dt * 0.7;
+      // Three eased bites rather than three hard scale steps.
+      let eaten = 0;
+      for (const at of [0.35, 0.7, 1.05]) eaten += smoothstep(at, at + 0.20, t);
+      feeding.mesh.scale.setScalar(0.5 * Math.max(0.01, 1 - 0.32 * eaten));
       if (t >= 1.35) {
         feeding.mesh.visible = false;
         this.feeding = null;
@@ -900,9 +912,10 @@ class Game {
 
   private mouthWorld(): THREE.Vector3 {
     if (!this.bunny) return new THREE.Vector3(0, 0.35, 0.2);
-    // Rebuilt muzzle: the baked mouth line is at 55% of the 0.63-unit height,
-    // 0.252 forward (glTF -Z), not the old nose-tip anchor.
-    return this.bunny.model.localToWorld(new THREE.Vector3(0, 0.345, -0.252));
+    // The dark inner-mouth slot is the anchor now, not the old nose tip.
+    const fromMesh = this.bunny.getMouthWorld();
+    if (fromMesh) return fromMesh;
+    return this.bunny.model.localToWorld(new THREE.Vector3(0, 0.278, -0.245));
   }
 
   private getFoodRestPosition(): THREE.Vector3 {
@@ -915,9 +928,12 @@ class Game {
     mesh.visible = true;
     const cameraDir = new THREE.Vector3();
     this.cameraRig.camera.getWorldDirection(cameraDir);
-    mesh.position.copy(this.mouthWorld()).addScaledVector(cameraDir, -0.06);
-    mesh.scale.setScalar(1);
-    this.feeding = { type, mesh, elapsed: 0 };
+    // Held in front of the lips, not inside the muzzle: the carrot's tip is
+    // at mouth height and the body is 7.5 cm out toward the camera.
+    mesh.position.copy(this.mouthWorld()).addScaledVector(cameraDir, -0.075);
+    mesh.position.y += 0.045;
+    mesh.scale.setScalar(0.5);
+    this.feeding = { type, mesh, elapsed: 0, dir: cameraDir.clone() };
     this.contentment = Math.min(100, this.contentment + 10);
     this.lastStrokeAt = this.time.value;
     this.bunny.playReaction('Munch', 0.18);

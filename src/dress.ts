@@ -92,7 +92,7 @@ export function createCarrot(): THREE.Mesh {
     );
   }
   const mesh = makeMesh(parts, foodMaterial, 'food-carrot');
-  mesh.scale.setScalar(0.6);
+  mesh.scale.setScalar(0.45);
   return mesh;
 }
 

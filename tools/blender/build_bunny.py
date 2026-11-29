@@ -69,13 +69,13 @@ EAR_PATH = [
     # now ~74% of height, the taper runs to a rounded tip that curls inward, and
     # the inner face is dished deeper so the fold catches AO.
     (0.050, 0.040, 0.556, 0.070, 0.032),
-    (0.120, 0.042, 0.518, 0.110, 0.040),
-    (0.180, 0.048, 0.458, 0.135, 0.044),
-    (0.235, 0.060, 0.375, 0.105, 0.041),
-    (0.272, 0.072, 0.288, 0.085, 0.035),
-    (0.292, 0.082, 0.198, 0.065, 0.028),
-    (0.295, 0.092, 0.128, 0.045, 0.020),
-    (0.288, 0.100, 0.078, 0.020, 0.010),
+    (0.120, 0.042, 0.518, 0.112, 0.040),
+    (0.180, 0.048, 0.458, 0.138, 0.044),
+    (0.238, 0.062, 0.372, 0.108, 0.041),
+    (0.285, 0.080, 0.282, 0.082, 0.034),
+    (0.300, 0.105, 0.192, 0.060, 0.026),
+    (0.292, 0.130, 0.122, 0.040, 0.018),
+    (0.270, 0.150, 0.078, 0.014, 0.008),
 ]
 
 
@@ -169,8 +169,8 @@ def build_ear(name, path, segments=24):
             # dish the inner (head-facing) side: thinner there and drawn in,
             # which the AO bake then darkens into a soft inner-ear fold
             inner = sy < 0
-            thick = half_t * (0.42 if inner else 1.0)
-            offset = side * (sx * half_w) + normal * (sy * thick - (0.26 * half_t if inner else 0.0))
+            thick = half_t * (0.38 if inner else 1.0)
+            offset = side * (sx * half_w) + normal * (sy * thick - (0.34 * half_t if inner else 0.0))
             verts.append(tuple(p + offset))
         rings.append(start)
     for r in range(len(rings) - 1):
@@ -239,8 +239,9 @@ def import_v2():
 
 
 def delete_body_remnants(objs):
-    """Keep the armature, the actions, the eyes and the catchlights only."""
-    keep = {"BunnyArmature", "Eye_L", "Eye_R", "Sphere.003", "Sphere.004"}
+    """Keep the armature and the eyes only; the v2 nose/mouth/highlights are
+    replaced by the Stage 2 dark nose leather and inner-mouth meshes."""
+    keep = {"BunnyArmature", "Eye_L", "Eye_R"}
     removed = []
     for ob in list(bpy.data.objects):
         if ob.name in keep:
@@ -255,21 +256,21 @@ def build_sculpt():
     parts = [build_loft("Body", BODY_RINGS, segments=56)]
 
     # Cheeks: two soft mounds below the eye line that make the shallow W
-    # around the nose. They must sit below the eyes, not around them.
+    # around the nose. They sit lower and fuller than the v2 rebuild so the
+    # lower face has the reference's muzzle volume (critic F3).
     for side, sx in (("L", -1), ("R", 1)):
         parts.append(
             build_ellipsoid(
                 f"Cheek_{side}",
-                (sx * 0.088, 0.170, 0.352),
-                (0.112, 0.100, 0.090),
+                (sx * 0.090, 0.165, 0.310),
+                (0.105, 0.080, 0.085),
             )
         )
     # Muzzle pad, then the 3 mm nose bump (the reference has no pink nose ball).
-    parts.append(build_ellipsoid("Muzzle", (0.0, 0.196, 0.338), (0.084, 0.064, 0.052)))
+    parts.append(build_ellipsoid("Muzzle", (0.0, 0.205, 0.300), (0.088, 0.070, 0.060)))
     # brow shelf: a soft fold over each eye so they sit in the face (critic F3)
     for side, sx in (("L", -1), ("R", 1)):
-        parts.append(build_ellipsoid(f"Brow_{side}", (sx * 0.116, 0.192, 0.468), (0.062, 0.034, 0.019)))
-    parts.append(build_ellipsoid("Nose", (0.0, 0.248, 0.394), (0.025, 0.022, 0.018), segments=20, rings=12))
+        parts.append(build_ellipsoid(f"Brow_{side}", (sx * 0.116, 0.200, 0.458), (0.066, 0.040, 0.026)))
 
     # Ears, hugging the head then flaring into the drape.
     for side, sx in (("L", -1), ("R", 1)):
@@ -480,8 +481,8 @@ def attach_to_head(ob, arm, desired_world):
     ob.matrix_basis = bone_parent_matrix(arm, "Head").inverted() @ desired_world
 
 
-def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.440, sink=0.0110,
-               eye_radii=(0.0084, 0.0235, 0.0132), hl_radii=(0.0042, 0.0042, 0.0042)):
+def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.445, sink=0.0095,
+               eye_radii=(0.0068, 0.0260, 0.0125), hl_radii=(0.0042, 0.0042, 0.0042)):
     """Drop the v2 eyeballs onto the new face: ray-cast the surface, sink them
     so only a bead shows, and shape the vertical teardrop with node scale.
 
@@ -499,7 +500,10 @@ def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.440, sink=0.
         centre = loc - normal * sink
         r0 = mesh_half_extents(ob)
         scale = Vector((eye_radii[0] / r0[0], eye_radii[1] / r0[1], eye_radii[2] / r0[2]))
-        attach_to_head(ob, arm, Matrix.Translation(centre) @ Matrix.Diagonal(scale).to_4x4())
+        # A slight per-side Y tilt turns the vertical ellipse into an almond;
+        # the reference eyes are tilted, not symmetric ovals.
+        tilt = Matrix.Rotation(math.radians(10.0 if sx > 0 else -10.0), 4, "Y")
+        attach_to_head(ob, arm, Matrix.Translation(centre) @ tilt @ Matrix.Diagonal(scale).to_4x4())
         placed[ob.name] = centre
         log(f"eye {ob.name}: surface y={loc.y:.4f} -> centre {tuple(round(v,4) for v in centre)} scale {tuple(round(v,3) for v in scale)}")
 
@@ -537,6 +541,69 @@ def round_eyes(eye_obs, levels=2):
         log(f"eye {ob.name}: {len(ob.data.polygons)} faces after subdivision")
 
 
+def face_material(name, colour, rough):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.use_backface_culling = True
+    nt = mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None) or nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    bsdf.inputs["Base Color"].default_value = (colour[0], colour[1], colour[2], 1.0)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = 0.0
+    for key in ("Specular IOR Level", "Specular"):
+        if key in bsdf.inputs:
+            bsdf.inputs[key].default_value = 0.05 if name == "Nose_Leather" else 0.10
+    return mat
+
+
+def build_flat_pad(name, rx, rz, segments=24):
+    """A flat elliptical pad facing -Y (the muzzle front).
+
+    A squashed sphere always renders as a shiny bead: its front normal varies
+    across the surface, so the key light draws a ring. A fan of flat triangles
+    with one -Y normal renders as an evenly dark nose pad.
+    """
+    verts = [(0.0, 0.0, 0.0)]
+    for i in range(segments):
+        a = 2.0 * math.pi * i / segments
+        verts.append((rx * math.cos(a), 0.0, rz * math.sin(a)))
+    faces = []
+    for i in range(segments):
+        # Winding so the fan normal points +Y (out of the muzzle), not into it.
+        faces.append((0, (i + 1) % segments + 1, i + 1))
+    return new_mesh_obj(name, verts, faces)
+
+
+def build_face_details(body, arm):
+    """Dark nose leather and inner-mouth slot.
+
+    The Stage 1 bake put the nose on the *albedo*, and at the close-up the
+    normal-map bump caught the key light so the nose rendered as the lightest
+    shape on the face (critic F1). These are two tiny bone-parented meshes with
+    dark, matte materials; the mouth slot can scale open during feeding.
+    """
+    specs = [
+        ("Nose_Leather", 0.312, (0.024, 0.001, 0.015), "Nose_Leather", (0.025, 0.010, 0.006), 0.90),
+        ("Mouth_Inner", 0.276, (0.024, 0.001, 0.005), "Mouth_Inner", (0.010, 0.004, 0.003), 1.0),
+    ]
+    out = []
+    for name, z, radii, mat_name, colour, rough in specs:
+        hit, loc, normal, _ = body.ray_cast(Vector((0.0, 1.2, z)), Vector((0.0, -1.0, 0.0)))
+        if not hit:
+            raise RuntimeError(f"face detail ray missed the body for {name}")
+        centre = loc + normal * (0.0035 if name == "Nose_Leather" else 0.0020)
+        ob = build_flat_pad(name, radii[0], radii[2])
+        ob.data.materials.append(face_material(mat_name, colour, rough))
+        attach_to_head(ob, arm, Matrix.Translation(centre))
+        log(f"face detail {name}: centre {tuple(round(v, 4) for v in centre)} radii {radii}")
+        out.append(ob)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--step", default="all")
@@ -555,9 +622,9 @@ def main():
     measure_silhouette(body)
 
     eyes = [objs[n] for n in ("Eye_L", "Eye_R") if n in objs]
-    highlights = [objs[n] for n in ("Sphere.003", "Sphere.004") if n in objs]
     round_eyes(eyes)
-    place_eyes(body, eyes, highlights, arm)
+    place_eyes(body, eyes, [], arm)
+    build_face_details(body, arm)
     unwrap(body)
 
     blend = os.path.join(WORK, "stage1_body.blend")

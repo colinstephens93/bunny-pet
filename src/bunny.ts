@@ -162,6 +162,8 @@ export class BunnyRig {
   private shellLod = 12;
   private shellFade = 1;
   private jawRest: THREE.Quaternion | null = null;
+  private mouthInner: THREE.Mesh | null = null;
+  private readonly mouthInnerBaseScale = new THREE.Vector3(1, 1, 1);
   private readonly highlights: { mesh: THREE.Mesh; eye: THREE.Mesh; offset: THREE.Vector3; base: THREE.Vector3 }[] = [];
   private readonly earBones: Record<string, THREE.Bone> = {};
   private readonly touched: THREE.Bone[] = [];
@@ -237,6 +239,13 @@ export class BunnyRig {
       mesh.receiveShadow = true;
       const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
       const name = material?.name ?? '';
+      if (mesh.name === 'Mouth_Inner') {
+        this.mouthInner = mesh;
+        this.mouthInnerBaseScale.copy(mesh.scale);
+        mesh.castShadow = false;
+      } else if (mesh.name === 'Nose_Leather') {
+        mesh.castShadow = false;
+      }
       if (name === 'Eye_Black') {
         this.eyeBlacks.push(mesh);
         this.eyeBlackBase.push(mesh.scale.clone());
@@ -473,7 +482,7 @@ export class BunnyRig {
     material.premultipliedAlpha = false;
     // Under-fur sits a touch darker than the lit coat; without this the
     // outward-displaced shells catch the key light and read as cream dust.
-    material.color.setScalar(0.85);
+    material.color.setScalar(0.95);
     material.needsUpdate = true;
     this.applyShellLod(12);
   }
@@ -511,6 +520,13 @@ export class BunnyRig {
   /** Number of shell layers currently drawn (verification hook). */
   getShellLod(): number {
     return this.shellLod;
+  }
+
+  /** World position of the inner-mouth slot, for the feeding anchor. */
+  getMouthWorld(): THREE.Vector3 | null {
+    if (!this.mouthInner) return null;
+    this.mouthInner.updateWorldMatrix(true, false);
+    return new THREE.Vector3().setFromMatrixPosition(this.mouthInner.matrixWorld);
   }
 
   getClipState(): ClipState[] {
@@ -694,15 +710,25 @@ export class BunnyRig {
     const jaw = this.bones.get('Jaw');
     if (jaw && this.jawRest) {
       jaw.quaternion.copy(this.jawRest);
-      jaw.rotation.x += munch * 0.14;
+      jaw.rotation.x += munch * 0.22;
     }
 
     // Head lean toward the stroke side, plus a dip when petted on the head.
     const head = this.head;
-    head.scale.y *= 1 - 0.035 * munch;
-    head.scale.x *= 1 + 0.020 * munch;
-    head.scale.z *= 1 + 0.020 * munch;
-    head.rotation.x += munch * 0.05;
+    head.scale.y *= 1 - 0.070 * munch;
+    head.scale.x *= 1 + 0.030 * munch;
+    head.scale.z *= 1 + 0.030 * munch;
+    head.rotation.x += munch * 0.14;
+    if (this.mouthInner) {
+      // A real opening at the lips: the dark inner-mouth slot widens as the
+      // jaw opens, so a feeding bite is visible even at gameplay distance.
+      const s = 1 + munch * 0.85;
+      this.mouthInner.scale.set(
+        this.mouthInnerBaseScale.x * s,
+        this.mouthInnerBaseScale.y,
+        this.mouthInnerBaseScale.z * (1 + munch * 0.35),
+      );
+    }
     head.rotation.z += THREE.MathUtils.clamp(state.headLean, -1, 1) * 0.085;
     head.rotation.x += THREE.MathUtils.clamp(state.headDip, 0, 1) * 0.055;
     head.rotation.y += THREE.MathUtils.clamp(state.strokeSide, -1, 1) * 0.03 * (state.region === 'head' || state.region === 'ears' ? 1 : 0);

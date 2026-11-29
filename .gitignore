@@ -8,3 +8,4 @@ verification/critic-frames-*/
 tools/blender/work/
 .tools/patch.py
 
+dist-local/

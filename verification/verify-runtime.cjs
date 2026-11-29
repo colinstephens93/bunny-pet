@@ -32,7 +32,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 // the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
 // mouth; same bones and clip names, 1,884 triangles). That commit supersedes
 // BUILD_SPEC §0's freeze for this asset only; the pin moves with it.
-const PINNED_GLB_SHA256 = '8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315';
+const PINNED_GLB_SHA256 = '1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b';
 
 // Rig/asset contract for the rebuilt GLB. The game binds bones by name, finds
 // the eyes by material and blinks by scaling Eye_L/Eye_R, and the fur shell
@@ -430,9 +430,9 @@ function strokePath(page, count = 600, kind = 'head') {
     },
   );
   check(
-    'Bunny totals exactly 71,500 tris (5,200 cage + 62,400 shells + 3,840 eyes + 60 catchlights)',
-    bunnyStats.triangles === 71500,
-    { triangles: bunnyStats.triangles, expected: 71500 },
+    'Bunny totals exactly 71,488 tris (5,200 cage + 62,400 shells + 3,840 eyes + 24 nose + 24 mouth)',
+    bunnyStats.triangles === 71488,
+    { triangles: bunnyStats.triangles, expected: 71488 },
   );
   check(
     'Bunny is 6 draws (opaque body + one merged shell + 2 eyes + 2 catchlights)',
