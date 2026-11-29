@@ -14,6 +14,8 @@ export interface BunnyUpdateState {
   earDroop: number;
   headLean: number;
   headDip: number;
+  /** 0..1 jaw/cheek open on a feeding bite (procedural, on top of Munch). */
+  munch: number;
   time: number;
 }
 
@@ -41,8 +43,8 @@ function easeOutCubic(t: number): number {
 function applyFurFinish(material: THREE.MeshStandardMaterial): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uFurRimColor = { value: new THREE.Color(0xffd2a4) };
-    shader.uniforms.uFurRimStrength = { value: 0.12 };
-    shader.uniforms.uFurGrain = { value: 0.02 };
+    shader.uniforms.uFurRimStrength = { value: 0.06 };
+    shader.uniforms.uFurGrain = { value: 0.055 };
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -54,13 +56,86 @@ uniform float uFurGrain;`,
       .replace(
         '#include <dithering_fragment>',
         `float furRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.2);
-float furGrain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+float g1 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+float g2 = fract(sin(dot(floor(gl_FragCoord.xy * 0.5), vec2(39.346, 11.135))) * 24634.6345);
+float furGrain = mix(g1, g2, 0.35);
 gl_FragColor.rgb += uFurRimColor * furRim * uFurRimStrength;
 gl_FragColor.rgb *= 1.0 - uFurGrain * 0.5 + uFurGrain * furGrain;
 #include <dithering_fragment>`,
       );
   };
   material.needsUpdate = true;
+}
+
+/**
+ * Stage 2 fur shells: one blended draw containing all twelve layers.
+ *
+ * The layer coordinate is the TEXCOORD_1 attribute (uv1) that the GLB carries
+ * for exactly this pass; it is renamed to `shellUv` at load so the attribute
+ * cannot collide with the standard material's own `uv1` handling. The mask's
+ * alpha is the strand coverage; per-cell strand lengths taper the stack so the
+ * fringe breaks into clumps rather than a uniform halo.
+ */
+function applyShellFinish(material: THREE.MeshStandardMaterial): Record<string, THREE.IUniform> {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uLayerSpan: { value: 1 },
+    uShellFade: { value: 1 },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uLayerSpan;
+attribute vec2 shellUv;
+varying float vLayer;
+varying vec2 vShellUv;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vLayer = clamp(shellUv.x / max(uLayerSpan, 0.0001), 0.0, 1.0);
+vShellUv = shellUv;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uShellFade;
+varying float vLayer;
+varying vec2 vShellUv;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+float layer = clamp(vLayer, 0.0, 1.0);
+// Per-cell strand length: most cells stop near the root, the longest guard
+// hairs survive to the outer layer. This is what makes the silhouette ragged
+// instead of a uniformly inflated copy.
+vec2 cellUv = floor(vMapUv * 640.0);
+float cell = fract(sin(dot(cellUv, vec2(12.9898, 78.233))) * 43758.5453);
+float endLayer = 0.18 + 0.82 * pow(cell, 3.0);
+float taper = 1.0 - smoothstep(endLayer - 0.12, endLayer + 0.10, layer);
+diffuseColor.a *= taper * (1.0 - 0.30 * layer) * uShellFade;
+// root-to-tip depth: the root sits in shadow, the tip catches the light
+diffuseColor.rgb *= mix(0.80, 0.94, layer);
+float shellGrain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+diffuseColor.rgb *= 0.97 + 0.06 * shellGrain;`,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+// Keep the fur where fur belongs: the silhouette and the grazing rim. Front-
+// facing shell cells are faded so eight to twelve layers do not turn the coat
+// interior into a stipple; the baked grain already carries the surface.
+float shellNdv = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
+float shellEdge = smoothstep(0.45, 0.90, 1.0 - shellNdv);
+diffuseColor.a *= mix(0.0, 1.0, shellEdge);`,
+      );
+  };
+  material.needsUpdate = true;
+  return uniforms;
 }
 
 export class BunnyRig {
@@ -81,6 +156,12 @@ export class BunnyRig {
   private readonly eyeBlacks: THREE.Mesh[] = [];
   private readonly eyeBlackBase: THREE.Vector3[] = [];
   private readonly shellMeshes: THREE.Mesh[] = [];
+  private furMesh: THREE.Mesh | null = null;
+  private furLayerStarts: number[] = [];
+  private shellUniforms: Record<string, THREE.IUniform> | null = null;
+  private shellLod = 12;
+  private shellFade = 1;
+  private jawRest: THREE.Quaternion | null = null;
   private readonly highlights: { mesh: THREE.Mesh; eye: THREE.Mesh; offset: THREE.Vector3; base: THREE.Vector3 }[] = [];
   private readonly earBones: Record<string, THREE.Bone> = {};
   private readonly touched: THREE.Bone[] = [];
@@ -137,6 +218,7 @@ export class BunnyRig {
       if (name.startsWith('Ear')) this.earBones[name] = bone;
     }
     this.head = this.bones.get('Head')!;
+    this.jawRest = this.bones.get('Jaw')!.quaternion.clone();
 
     this.touched.push(
       this.bones.get('Spine')!,
@@ -166,7 +248,11 @@ export class BunnyRig {
         // Stage 2's blended shell pass must never enter the shadow map; only
         // the opaque base body casts. Wired now so the flag is already right.
         mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 2;
         this.shellMeshes.push(mesh);
+        this.setupFurShell(mesh, material as THREE.MeshStandardMaterial);
       } else if (name === 'Pink' || name === 'Fur_Light' || name === 'Mouth') {
         // The pink ear inners, nose and belly plus the tiny mouth crease do not
         // need to cast; this keeps the shadow pass (and the total draw-call
@@ -306,6 +392,9 @@ export class BunnyRig {
     this.model.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
+      // The bow and hat are parented to the Head bone (inside the model), but
+      // they are dressing, not asset cost; the budget gate is the GLB only.
+      if (mesh.userData.accessory) return;
       meshes++;
       const geometry = mesh.geometry;
       const count = geometry.index ? geometry.index.count : geometry.getAttribute('position').count;
@@ -332,6 +421,96 @@ export class BunnyRig {
       materials: this.getMaterialNames(),
       textureBytes,
     };
+  }
+
+  /**
+   * Sort the merged shell triangles by their layer coordinate and patch the
+   * material. One mesh, one draw call; the layer order inside the index buffer
+   * is the blend order. `shellUv` is the renamed TEXCOORD_1 attribute, so the
+   * stock material's own uv1 plumbing cannot claim it.
+   */
+  private setupFurShell(mesh: THREE.Mesh, material: THREE.MeshStandardMaterial): void {
+    const geometry = mesh.geometry as THREE.BufferGeometry;
+    const shellUv = geometry.getAttribute('uv1') as THREE.BufferAttribute | undefined;
+    const index = geometry.getIndex();
+    if (!shellUv || !index) {
+      console.warn('Fur_Shell mesh has no TEXCOORD_1/index; shell pass disabled');
+      mesh.visible = false;
+      return;
+    }
+    const triCount = index.count / 3;
+    const buckets: number[][] = Array.from({ length: 12 }, () => []);
+    for (let t = 0; t < triCount; t++) {
+      const i0 = index.getX(t * 3);
+      const layer = THREE.MathUtils.clamp(Math.round(shellUv.getX(i0) * 11), 0, 11);
+      buckets[layer].push(t * 3);
+    }
+    const sorted = new Uint32Array(index.count);
+    const starts: number[] = [];
+    let cursor = 0;
+    for (let layer = 0; layer < 12; layer++) {
+      starts.push(cursor);
+      for (const tri of buckets[layer]) {
+        sorted[cursor++] = index.getX(tri);
+        sorted[cursor++] = index.getX(tri + 1);
+        sorted[cursor++] = index.getX(tri + 2);
+      }
+    }
+    starts.push(cursor);
+    geometry.setIndex(new THREE.BufferAttribute(sorted, 1));
+    geometry.setAttribute('shellUv', shellUv);
+    geometry.deleteAttribute('uv1');
+
+    this.furMesh = mesh;
+    this.furLayerStarts = starts;
+    this.shellUniforms = applyShellFinish(material);
+    material.transparent = true;
+    material.depthWrite = false;
+    material.depthTest = true;
+    material.alphaTest = 0;
+    material.side = THREE.FrontSide;
+    material.blending = THREE.NormalBlending;
+    material.premultipliedAlpha = false;
+    // Under-fur sits a touch darker than the lit coat; without this the
+    // outward-displaced shells catch the key light and read as cream dust.
+    material.color.setScalar(0.85);
+    material.needsUpdate = true;
+    this.applyShellLod(12);
+  }
+
+  private applyShellLod(layers: number): void {
+    if (!this.furMesh) return;
+    const geometry = this.furMesh.geometry as THREE.BufferGeometry;
+    const end = this.furLayerStarts[layers] ?? geometry.getIndex()?.count ?? 0;
+    geometry.setDrawRange(0, end);
+    this.shellLod = layers;
+    if (this.shellUniforms) this.shellUniforms.uLayerSpan.value = (layers - 1) / 11;
+    // A short fade hides the layer-count pop; the geometry switch is instant.
+    this.shellFade = 0.55;
+  }
+
+  /**
+   * Fur LOD ladder from ASSET_RESEARCH section 6.7: 12 layers at close range,
+   * 8 in normal play, 6 beyond 2.15 m, with 0.1 m of hysteresis so the stack
+   * cannot flicker on the threshold.
+   */
+  setShellLod(distance: number): void {
+    if (!this.furMesh) return;
+    let target = this.shellLod;
+    if (this.shellLod === 12) {
+      if (distance > 1.32) target = 8;
+    } else if (this.shellLod === 8) {
+      if (distance < 1.18) target = 12;
+      else if (distance > 2.15) target = 6;
+    } else if (distance < 2.05) {
+      target = 8;
+    }
+    if (target !== this.shellLod) this.applyShellLod(target);
+  }
+
+  /** Number of shell layers currently drawn (verification hook). */
+  getShellLod(): number {
+    return this.shellLod;
   }
 
   getClipState(): ClipState[] {
@@ -413,6 +592,12 @@ export class BunnyRig {
       if (!base) continue;
       base.q.copy(bone.quaternion);
       base.s.copy(bone.scale);
+    }
+
+    // Shell fade after an LOD switch: 0.55 -> 1 over ~0.2 s. Never a pop.
+    if (this.shellUniforms) {
+      this.shellFade += (1 - this.shellFade) * Math.min(1, dt * 10);
+      this.shellUniforms.uShellFade.value = this.shellFade;
     }
 
     // The Melt clip is a gentle loaf; a little extra procedural settle makes
@@ -502,8 +687,22 @@ export class BunnyRig {
       tip.rotation.z += (Math.sin(t * 0.83 + phase * 1.3 - 0.8) * 0.07 + this.earPushZ * 0.4 - droop * 0.16) * w;
     }
 
+    // Feeding: a real jaw/cheek bite on top of the Munch clip. The supplied Jaw
+    // track folds the muzzle into the head, so the clip's jaw track stays
+    // stripped and this procedural open/close is small and rest-relative.
+    const munch = THREE.MathUtils.clamp(state.munch, 0, 1);
+    const jaw = this.bones.get('Jaw');
+    if (jaw && this.jawRest) {
+      jaw.quaternion.copy(this.jawRest);
+      jaw.rotation.x += munch * 0.14;
+    }
+
     // Head lean toward the stroke side, plus a dip when petted on the head.
     const head = this.head;
+    head.scale.y *= 1 - 0.035 * munch;
+    head.scale.x *= 1 + 0.020 * munch;
+    head.scale.z *= 1 + 0.020 * munch;
+    head.rotation.x += munch * 0.05;
     head.rotation.z += THREE.MathUtils.clamp(state.headLean, -1, 1) * 0.085;
     head.rotation.x += THREE.MathUtils.clamp(state.headDip, 0, 1) * 0.055;
     head.rotation.y += THREE.MathUtils.clamp(state.strokeSide, -1, 1) * 0.03 * (state.region === 'head' || state.region === 'ears' ? 1 : 0);

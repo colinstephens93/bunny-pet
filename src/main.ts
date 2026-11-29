@@ -1,6 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BunnyRig, type ClipState, type StrokeRegion } from './bunny';
 import { CameraRig, type ShotName } from './camera';
 import { createBow, createCarrot, createHat, createHay, createStrawberry } from './dress';
@@ -101,6 +102,8 @@ interface MeltState {
   heartsAlive: number;
   camera: { target: [number, number, number]; radius: number; theta: number; phi: number };
   render: { calls: number; triangles: number };
+  /** Fur-shell layers currently drawn (12 / 8 / 6). */
+  shellLod: number;
 }
 
 interface MeltHooks {
@@ -213,6 +216,7 @@ class Game {
   private foodDrag: FoodDrag | null = null;
   private feeding: Feeding | null = null;
   private foodReturn: FoodReturn | null = null;
+  private munchOpen = 0;
 
   private pointerId: number | null = null;
   private readonly activePointers = new Map<number, { x: number; y: number }>();
@@ -342,6 +346,7 @@ class Game {
   private loadBunny(): Promise<void> {
     return new Promise((resolve, reject) => {
       const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
       const url = `${import.meta.env.BASE_URL}bunny_lop.glb`;
       loader.load(
         url,
@@ -354,6 +359,8 @@ class Game {
 
             this.bowMesh = createBow();
             this.hatMesh = createHat();
+            this.bowMesh.userData.accessory = true;
+            this.hatMesh.userData.accessory = true;
             bunny.head.add(this.bowMesh, this.hatMesh);
             this.bowMesh.visible = false;
             this.hatMesh.visible = false;
@@ -733,8 +740,11 @@ class Game {
       earDroop: this.earDroop,
       headLean,
       headDip: this.headDip,
+      munch: this.munchOpen,
       time: this.time.value,
     });
+    // Fur LOD ladder: 12 layers in the close-up, 8 in normal play, 6 far away.
+    this.bunny.setShellLod(this.cameraRig.camera.position.distanceTo(this.bunny.group.position));
 
     // Melt: >=75 sustained for 2 s. It holds while petted or still >=60, and
     // eases out below 40.
@@ -768,6 +778,17 @@ class Game {
   }
 
   private updateFood(dt: number): void {
+    // Three bites at 0.35 / 0.7 / 1.05 s. The carrot shrinks and the jaw and
+    // cheeks open on each bite, so feeding is not "a carrot stuck on the nose".
+    let bite = 0;
+    if (this.feeding) {
+      const t = this.feeding.elapsed;
+      for (const at of [0.35, 0.7, 1.05]) {
+        const dtb = t - at;
+        if (dtb >= 0 && dtb < 0.24) bite = Math.max(bite, Math.sin((Math.PI * dtb) / 0.24));
+      }
+    }
+    this.munchOpen += (bite - this.munchOpen) * Math.min(1, dt * 20);
     if (this.feeding) {
       const feeding = this.feeding;
       feeding.elapsed += dt;
@@ -879,8 +900,9 @@ class Game {
 
   private mouthWorld(): THREE.Vector3 {
     if (!this.bunny) return new THREE.Vector3(0, 0.35, 0.2);
-    // Rebuilt muzzle: mouth at 53% of the 0.63-unit height, 0.26 forward.
-    return this.bunny.model.localToWorld(new THREE.Vector3(0, 0.335, -0.262));
+    // Rebuilt muzzle: the baked mouth line is at 55% of the 0.63-unit height,
+    // 0.252 forward (glTF -Z), not the old nose-tip anchor.
+    return this.bunny.model.localToWorld(new THREE.Vector3(0, 0.345, -0.252));
   }
 
   private getFoodRestPosition(): THREE.Vector3 {
@@ -1176,6 +1198,7 @@ class Game {
         calls: this.renderer.info.render.calls,
         triangles: this.renderer.info.render.triangles,
       },
+      shellLod: bunny?.getShellLod() ?? 0,
     };
   }
 

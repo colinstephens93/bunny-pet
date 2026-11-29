@@ -32,7 +32,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 // the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
 // mouth; same bones and clip names, 1,884 triangles). That commit supersedes
 // BUILD_SPEC §0's freeze for this asset only; the pin moves with it.
-const PINNED_GLB_SHA256 = 'e23b77e6940ecb1075c0dbffb1477cc7aa2783fae1cfb398034b3b1114c9ff29';
+const PINNED_GLB_SHA256 = '8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315';
 
 // Rig/asset contract for the rebuilt GLB. The game binds bones by name, finds
 // the eyes by material and blinks by scaling Eye_L/Eye_R, and the fur shell
@@ -206,17 +206,27 @@ function strokePath(page, count = 600, kind = 'head') {
     glbJsonError = error.message;
   }
   const glbPrimitives = [];
+  const glbMaterials = glbChunks?.json?.materials ?? [];
+  const glbAccessors = glbChunks?.json?.accessors ?? [];
   for (const [meshIndex, mesh] of (glbChunks?.json?.meshes ?? []).entries()) {
     for (const [primitiveIndex, primitive] of (mesh.primitives ?? []).entries()) {
+      const material = primitive.material != null ? glbMaterials[primitive.material] : null;
+      const positionAccessor = glbAccessors[primitive.attributes?.POSITION];
+      const indexAccessor = primitive.indices != null ? glbAccessors[primitive.indices] : null;
+      const count = indexAccessor?.count ?? positionAccessor?.count ?? 0;
       glbPrimitives.push({
         mesh: mesh.name || `mesh-${meshIndex}`,
         primitive: primitiveIndex,
         material: primitive.material ?? null,
+        materialName: material?.name ?? null,
+        alphaMode: material?.alphaMode ?? 'OPAQUE',
         attributes: Object.keys(primitive.attributes ?? {}),
+        triangles: Math.round(count / 3),
       });
     }
   }
   const texcoord1Primitives = glbPrimitives.filter((primitive) => primitive.attributes.includes('TEXCOORD_1'));
+  const shellPrimitive = glbPrimitives.find((primitive) => primitive.materialName === 'Fur_Shell');
   measurements.glbJson = {
     version: glbChunks?.version ?? null,
     parseError: glbJsonError,
@@ -239,6 +249,26 @@ function strokePath(page, count = 600, kind = 'head') {
           })),
           note: 'TEXCOORD_1 is the second UV set the shell/fur pass samples.',
         },
+  );
+  check(
+    'Fur shell is one merged 62,400-tri primitive carrying TEXCOORD_1',
+    Boolean(shellPrimitive) &&
+      shellPrimitive.triangles === 62400 &&
+      shellPrimitive.attributes.includes('TEXCOORD_1'),
+    shellPrimitive
+      ? {
+          mesh: shellPrimitive.mesh,
+          triangles: shellPrimitive.triangles,
+          attributes: shellPrimitive.attributes,
+          expectedTriangles: 62400,
+          note: '12 layers x 5,200-triangle cage in a single prim/one draw.',
+        }
+      : { error: 'no Fur_Shell primitive found' },
+  );
+  check(
+    'Fur shell material uses alpha blending',
+    shellPrimitive?.alphaMode === 'BLEND',
+    shellPrimitive ? { alphaMode: shellPrimitive.alphaMode } : { error: 'no Fur_Shell primitive' },
   );
 
   const browser = await chromium.launch({
@@ -399,6 +429,30 @@ function strokePath(page, count = 600, kind = 'head') {
       maxDraws: BUNNY_MAX_DRAWS,
     },
   );
+  check(
+    'Bunny totals exactly 71,500 tris (5,200 cage + 62,400 shells + 3,840 eyes + 60 catchlights)',
+    bunnyStats.triangles === 71500,
+    { triangles: bunnyStats.triangles, expected: 71500 },
+  );
+  check(
+    'Bunny is 6 draws (opaque body + one merged shell + 2 eyes + 2 catchlights)',
+    bunnyStats.draws === 6,
+    { draws: bunnyStats.draws, expected: 6 },
+  );
+
+  // ---- fur LOD ladder (12 close / 8 play / 6 far) ----
+  await ev(page, () => {
+    window.__melt.setShot('faceTight');
+    window.__melt.step(0.1);
+  });
+  const closeLod = await ev(page, () => window.__melt.getState());
+  check('Fur LOD draws 12 layers at the face close-up', closeLod.shellLod === 12, closeLod.shellLod);
+  await ev(page, () => {
+    window.__melt.setShot('start');
+    window.__melt.step(0.1);
+  });
+  const startLod = await ev(page, () => window.__melt.getState());
+  check('Fur LOD draws 8 layers in the default framing', startLod.shellLod === 8, startLod.shellLod);
 
   // ---- content / squish numeric checks ----
   await ev(page, () => {

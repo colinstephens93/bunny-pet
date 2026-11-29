@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-29T06:00:12.861Z",
+  "generatedAt": "2026-11-29T14:48:29.860Z",
   "base": "http://127.0.0.1:5199/?verify=1",
   "threshold": 3,
   "background": "#FF00FF",
   "foregroundDistance": 12,
   "solidRun": 8,
-  "pass": false,
+  "pass": true,
   "viewports": {
     "desktop": {
       "name": "desktop",
@@ -26,21 +26,21 @@
         0,
         255
       ],
-      "p95": 0,
+      "p95": 6,
       "median": 0,
-      "samples": 1470,
-      "leftSamples": 735,
-      "rightSamples": 735,
-      "meanCoverage": 0.526638,
-      "foregroundPixels": 539277,
+      "samples": 1502,
+      "leftSamples": 751,
+      "rightSamples": 751,
+      "meanCoverage": 0.580613,
+      "foregroundPixels": 594548,
       "bbox": {
-        "x": 202,
-        "y": 65,
-        "w": 911,
-        "h": 735
+        "x": 168,
+        "y": 47,
+        "w": 974,
+        "h": 753
       },
       "gated": true,
-      "pass": false,
+      "pass": true,
       "consoleErrors": []
     },
     "phone": {
@@ -62,21 +62,21 @@
         0,
         255
       ],
-      "p95": 0,
+      "p95": 3,
       "median": 0,
-      "samples": 1448,
-      "leftSamples": 724,
-      "rightSamples": 724,
-      "meanCoverage": 0.327646,
-      "foregroundPixels": 431392,
+      "samples": 1228,
+      "leftSamples": 614,
+      "rightSamples": 614,
+      "meanCoverage": 0.253316,
+      "foregroundPixels": 333526,
       "bbox": {
-        "x": 8,
-        "y": 588,
-        "w": 772,
-        "h": 724
+        "x": 47,
+        "y": 616,
+        "w": 702,
+        "h": 616
       },
       "gated": false,
-      "pass": false,
+      "pass": true,
       "consoleErrors": []
     }
   }

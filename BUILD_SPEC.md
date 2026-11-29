@@ -10,28 +10,34 @@ This is a NEW project. The Bunny Forest garden (repo `bunny-forest`) is
 finished and live; do not modify it. Reuse its proven patterns where
 this spec says so (start overlay, verification harness, Pages deploy).
 
-## 0. The star (built — Route 2b Stage 1, 2026-11-29)
+## 0. The star (built — Route 2b Stage 2, 2026-11-29)
 
 `public/bunny_lop.glb` is committed in this repo. The owner-approved v2
 remodel (commit `a754a1d`, 2026-11-28) replaced the original v1 model; v2
 was superseded on 2026-11-29 by the Route 2b **Stage 1** rebuild (commit
-`2609c6e`), which is now the hero asset. The v2 file is recoverable from
-git history at `a754a1d:public/bunny_lop.glb`. Verified facts:
-- 10,924 triangles in the file: a 5,200-triangle body cage, two 1,920-triangle
-  rounded eyes and two 30-triangle catchlights. 21 joints, 3 materials
-  (`Fur_Coat`, `Eye_Black`, `Eye_Highlight`), 1,029,928 bytes, 3 embedded
-  WebP textures (1024² albedo, 1024² normal, 512² roughness).
-- Stage 1 is the sculpt + baked-fur-map + re-skin pass from
-  `ASSET_RESEARCH.md` §6.1–6.8: re-skinned to the **unchanged** v2 armature,
-  so all 21 bone names and all 10 clip names are preserved and no clip was
-  re-animated.
-- The layered fur-shell pass (§6.4) is **Stage 2 and has not been built**.
-  `TEXCOORD_1` (`UVMap.001`) is present on the body primitive for it, and
-  `art/fur/bunny_fur_mask.png` is baked and waiting for it.
-- SHA-256 `d0e45d013d31c0629e9d55e3e2360643133096a4605ada904efebb239cb08205`,
-  pinned by the verification harness.
+`2609c6e`), and **Stage 2** adds the merged fur-shell pass on top of it. The
+v2 file is recoverable from git history at `a754a1d:public/bunny_lop.glb`.
+Verified facts:
+- **71,500 triangles**: 5,200-triangle body cage + 62,400-triangle merged
+  shell stack (12 × 5,200) + two 1,920-triangle eyes + two 30-triangle
+  catchlights. **21 joints**, **4 materials** (`Fur_Coat`, `Fur_Shell`,
+  `Eye_Black`, `Eye_Highlight`), 2,414,768 bytes, 4 embedded WebP textures
+  (1024² albedo, 1024² normal, 512² roughness, 512² shell tint/alpha).
+- Stage 2 is the sculpt + baked-fur-map + re-skin + shell pass from
+  `ASSET_RESEARCH.md` §6.1–6.8: 12 displaced copies of the skinned body are
+  joined inner→outer into **one** blended primitive, with the layer coordinate
+  in **`TEXCOORD_1`** (`uv1.x = layer/11`). The base body stays opaque; the
+  bunny is **6 draws** (body, shell, 2 eyes, 2 catchlights).
+- The correction to the Stage 1 record: the asset was always **9,100
+  triangles** (5,200 + 2×1,920 + 2×30). The 10,924 figure in the Stage 1
+  report was an arithmetic error, not a different build, and is corrected
+  wherever it appeared.
+- SHA-256 `8df739dcf93d5bdb5de81e95df548f1aef3e5aa8ad8beee21ecf2d01fc58a315`,
+  pinned by the verification harness. Meshopt-compressed
+  (`EXT_meshopt_compression`), decoded by Three's bundled `MeshoptDecoder`.
 - Art source: `art/fur/*.png`; fully reproducible from `tools/blender/`
-  (`build_bunny.py` → `bake_maps.py` → `assemble.py`).
+  (`build_bunny.py` → `bake_maps.py` → `assemble.py`; `analyze_density.py`
+  measures per-region texel density).
 - Bones include: Root, Spine, Chest, Neck, Head, Jaw, Tail, 4 legs
   (upper+lower), and per-ear 3-bone chains: Ear_L/Ear_Mid_L/Ear_Tip_L
   and Ear_R/Ear_Mid_R/Ear_Tip_R.

@@ -64,16 +64,18 @@ BODY_RINGS = [
 # and the tip stops at v ~ 0.13.
 EAR_PATH = [
     # (x,     y,     z,     half_w, half_t)
-    # Wide paddles that flare outward and stay broad down their length, so the
-    # ear's outer edge is the widest point of the silhouette (critic F5).
-    (0.048, 0.042, 0.556, 0.062, 0.030),
-    (0.118, 0.042, 0.518, 0.086, 0.039),
-    (0.172, 0.042, 0.460, 0.102, 0.043),
-    (0.208, 0.042, 0.378, 0.108, 0.043),
-    (0.234, 0.044, 0.288, 0.104, 0.040),
-    (0.252, 0.048, 0.198, 0.092, 0.034),
-    (0.260, 0.052, 0.128, 0.066, 0.025),
-    (0.256, 0.055, 0.080, 0.028, 0.013),
+    # Drapes that flare immediately below the crown (critic F4: widest at ~65%
+    # of body height read as a leaf hinged at the head). The widest station is
+    # now ~74% of height, the taper runs to a rounded tip that curls inward, and
+    # the inner face is dished deeper so the fold catches AO.
+    (0.050, 0.040, 0.556, 0.070, 0.032),
+    (0.120, 0.042, 0.518, 0.110, 0.040),
+    (0.180, 0.048, 0.458, 0.135, 0.044),
+    (0.235, 0.060, 0.375, 0.105, 0.041),
+    (0.272, 0.072, 0.288, 0.085, 0.035),
+    (0.292, 0.082, 0.198, 0.065, 0.028),
+    (0.295, 0.092, 0.128, 0.045, 0.020),
+    (0.288, 0.100, 0.078, 0.020, 0.010),
 ]
 
 
@@ -167,8 +169,8 @@ def build_ear(name, path, segments=24):
             # dish the inner (head-facing) side: thinner there and drawn in,
             # which the AO bake then darkens into a soft inner-ear fold
             inner = sy < 0
-            thick = half_t * (0.52 if inner else 1.0)
-            offset = side * (sx * half_w) + normal * (sy * thick - (0.16 * half_t if inner else 0.0))
+            thick = half_t * (0.42 if inner else 1.0)
+            offset = side * (sx * half_w) + normal * (sy * thick - (0.26 * half_t if inner else 0.0))
             verts.append(tuple(p + offset))
         rings.append(start)
     for r in range(len(rings) - 1):
@@ -478,8 +480,8 @@ def attach_to_head(ob, arm, desired_world):
     ob.matrix_basis = bone_parent_matrix(arm, "Head").inverted() @ desired_world
 
 
-def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.440, sink=0.0082,
-               eye_radii=(0.0098, 0.0192, 0.0152), hl_radii=(0.0060, 0.0060, 0.0060)):
+def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.440, sink=0.0110,
+               eye_radii=(0.0084, 0.0235, 0.0132), hl_radii=(0.0042, 0.0042, 0.0042)):
     """Drop the v2 eyeballs onto the new face: ray-cast the surface, sink them
     so only a bead shows, and shape the vertical teardrop with node scale.
 

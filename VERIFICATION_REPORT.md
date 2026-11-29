@@ -73,7 +73,7 @@ Rendered-vs-reference colour was measured through the same mask on
 
 | Budget | Limit | Measured |
 |---|---|---|
-| Bunny triangles | ≤ 80,000 | **10,924** (5,200 cage + 2×1,920 eyes + 2×30 catchlights) |
+| Bunny triangles | ≤ 80,000 | **9,100** (5,200 cage + 2×1,920 eyes + 2×30 catchlights) |
 | Bunny draw calls | ≤ 10 (real limit) | **5** (was 10) |
 | Scene draw calls at rest | ≤ 24 | **15** (was 20) |
 | Scene draw calls, both accessories + hearts | ≤ 24 | **19** (was 24) |
@@ -123,7 +123,7 @@ reference, round 1 then round 2, max 2 rounds.
 - **Round 1: FAIL (blocker).** Overall 48/100 (appeal 57, fur 28, ear life 42,
   room 64, UI 66). Report: `verification/visual-critic-stage1-round1.md`.
 - **Round 2: FAIL (blocker).** Overall **61/100** (appeal 67, fur 50, ear life 62,
-  room 64, UI 66) � up from 48. Report: `verification/visual-critic-stage1-round2.md`.
+  room 64, UI 66) � up from 48. Report: `verification/visual-critic-stage1-round2.md`.
   Round-1 delta: **fixed** F4 (low wide loaf), F6 (ear swing), F8 (bow seated);
   **improved** F1, F2, F3, F5, F7, F9, F10; **unchanged** F11, F12; nothing worse.
 
@@ -163,3 +163,4 @@ ears in response.
 
 *The v2 verification history that used to head this file is preserved in git; the
 v2 findings below this line are superseded by the Stage 1 rebuild above.*
+

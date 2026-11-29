@@ -47,7 +47,7 @@ I reviewed the reference and every still and contact sheet listed in the brief a
 ## What is working
 
 - The bunny is instantly readable: big head, lop ear placement, calm pose, bead eyes and a warm palette. The desktop close-up is composed cleanly, and the room's late-afternoon light, dust motes, carrot picture and pink rug are coherent.
-- The HUD is legible at both sizes, and the technical budget is healthy — 5,200-tri body, 10,924 total, 5 draw calls, 60 fps. None of that earns visual credit, but it means the remaining work is art, not performance.
+- The HUD is legible at both sizes, and the technical budget is healthy — 5,200-tri body, 9,100 total, 5 draw calls, 60 fps. None of that earns visual credit, but it means the remaining work is art, not performance.
 - The rig can close the eyes, squash the body and flare the ears, so the missing life is an animation/pose problem, not a dead end. The baked maps are a real step beyond flat colour; the problem is the scale and pattern of what was baked.
 
 ## Highest-value fixes, ordered by impact per unit of work

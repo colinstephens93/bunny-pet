@@ -98,6 +98,14 @@ def load_rgb(path):
     return px[..., :3], w, h
 
 
+def load_rgba(path):
+    img = bpy.data.images.load(path, check_existing=False)
+    img.colorspace_settings.name = "Non-Color"
+    w, h = img.size
+    px = np.array(img.pixels[:], dtype=np.float64).reshape(h, w, 4)
+    return px, w, h
+
+
 def save_rgb(name, arr):
     h, w = arr.shape[:2]
     img = bpy.data.images.new(name, width=w, height=h, alpha=False)
@@ -113,6 +121,33 @@ def save_rgb(name, arr):
     return path
 
 
+def save_rgba(name, rgb, alpha):
+    h, w = rgb.shape[:2]
+    img = bpy.data.images.new(name, width=w, height=h, alpha=True)
+    img.colorspace_settings.name = "Non-Color"
+    rgba = np.ones((h, w, 4), dtype=np.float32)
+    rgba[..., :3] = np.clip(rgb, 0.0, 1.0)
+    rgba[..., 3] = np.clip(alpha, 0.0, 1.0)
+    img.pixels.foreach_set(rgba.ravel())
+    path = os.path.join(TEX, name)
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    log(f"wrote {path}")
+    return path
+
+
+def box_downsample(arr, factor):
+    """Box-average an HxW or HxWxC array by an integer factor."""
+    if factor <= 1:
+        return arr
+    h, w = (arr.shape[0] // factor) * factor, (arr.shape[1] // factor) * factor
+    a = arr[:h, :w]
+    if a.ndim == 2:
+        return a.reshape(h // factor, factor, w // factor, factor).mean(axis=(1, 3))
+    return a.reshape(h // factor, factor, w // factor, factor, a.shape[2]).mean(axis=(1, 3))
+
+
 def upsample(ao, size):
     """Nearest-neighbour upscale of the 512 AO to the 1024 albedo grid."""
     f = size // ao.shape[0]
@@ -122,6 +157,7 @@ def upsample(ao, size):
 def build_material():
     mat = bpy.data.materials.get("Fur_Coat") or bpy.data.materials.new("Fur_Coat")
     mat.use_nodes = True
+    mat.use_backface_culling = True
     nt = mat.node_tree
     for n in list(nt.nodes):
         nt.nodes.remove(n)
@@ -140,7 +176,7 @@ def build_material():
         node.interpolation = "Linear"
         return node
 
-    alb = load_tex(os.path.join(TEX, "bunny_albedo.png"), "sRGB", (-620, 260))
+    alb = load_tex(os.path.join(TEX, "bunny_albedo_ao.png"), "sRGB", (-620, 260))
     nrm = load_tex(os.path.join(TEX, "bunny_normal.png"), "Non-Color", (-620, -20))
     rgh = load_tex(os.path.join(TEX, "bunny_rough.png"), "Non-Color", (-620, -320))
 
@@ -148,7 +184,7 @@ def build_material():
 
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nmap.location = (-320, -20)
-    nmap.inputs["Strength"].default_value = 0.55
+    nmap.inputs["Strength"].default_value = 0.40
     nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -159,10 +195,103 @@ def build_material():
 
     bsdf.inputs["Metallic"].default_value = 0.0
     if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.15
-        bsdf.inputs["Sheen Roughness"].default_value = 0.7
+        # A faint sheen, not the rim bevel that made the ears read as leather.
+        bsdf.inputs["Sheen Weight"].default_value = 0.06
+        bsdf.inputs["Sheen Roughness"].default_value = 0.85
         bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.86, 0.72, 1.0)
     return mat
+
+
+def build_shell_material():
+    """The blended fur shell material.
+
+    The shell base-colour texture is the baked fur mask: RGB is the root->tip
+    tint and A is the remapped strand coverage. Each shell layer samples the
+    same UV0, and the layer coordinate rides in TEXCOORD_1 (written as
+    UVMap.001) so all twelve layers are one skinned draw.
+    """
+    mat = bpy.data.materials.get("Fur_Shell") or bpy.data.materials.new("Fur_Shell")
+    mat.use_nodes = True
+    mat.use_backface_culling = True
+    # EEVEE Next uses surface_render_method; older builds used blend_method.
+    # Neither drives the glTF alphaMode (the exporter reads the Alpha socket),
+    # but they keep the Blender viewport honest.
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "BLENDED"
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (600, 0)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (280, 0)
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    def tex(path, colorspace, loc):
+        img = bpy.data.images.load(path, check_existing=False)
+        img.colorspace_settings.name = colorspace
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        node.location = loc
+        node.interpolation = "Linear"
+        return node
+
+    mask = tex(os.path.join(TEX, "bunny_shell.png"), "sRGB", (-620, 260))
+
+    nt.links.new(mask.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(mask.outputs["Alpha"], bsdf.inputs["Alpha"])
+    # No normal/roughness map on the shells: displaced copies lit with the
+    # coat's normal map produced specular stipple where they caught the key
+    # light. The body carries the relief; the shells carry silhouette only.
+    bsdf.inputs["Roughness"].default_value = 0.95
+    bsdf.inputs["Metallic"].default_value = 0.0
+    return mat
+
+
+def make_shells(body, mat, count=12, length=0.0085, droop=0.15):
+    """Twelve skinned copies of the body, displaced along their normals.
+
+    Built *after* skinning so every shell inherits the body's exact vertex
+    weights (a second Automatic Weights pass could differ and tear the shells
+    off the coat). The copies are joined inner -> outer into one mesh, so the
+    index order is the blend order and the whole stack is a single draw.
+    """
+    layers = []
+    for i in range(count):
+        dup = body.copy()
+        dup.data = body.data.copy()
+        dup.name = f"FurShell_{i:02d}"
+        bpy.context.collection.objects.link(dup)
+        dup.data.materials.clear()
+        dup.data.materials.append(mat)
+        # (i+1)/count rather than i/(count-1): the innermost layer sits a
+        # fraction of a millimetre proud of the skin instead of z-fighting it.
+        h = length * ((i + 1) / count) ** 1.35
+        for v in dup.data.vertices:
+            n = v.normal
+            v.co.x += n.x * h
+            v.co.y += n.y * h
+            v.co.z += n.z * h - droop * h
+        uv1 = dup.data.uv_layers.get("UVMap.001")
+        if uv1 is None:
+            uv1 = dup.data.uv_layers.new(name="UVMap.001")
+        value = i / (count - 1)
+        for loop in dup.data.loops:
+            uv1.data[loop.index].uv = (value, 0.0)
+        layers.append(dup)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for dup in layers:
+        dup.select_set(True)
+    bpy.context.view_layer.objects.active = layers[0]
+    bpy.ops.object.join()
+    fur = bpy.context.view_layer.objects.active
+    fur.name = "BunnyFur"
+    fur.data.name = "BunnyFurMesh"
+    log(f"shells: {count} layers, {len(fur.data.polygons)} tris, uv {[l.name for l in fur.data.uv_layers]}")
+    return fur
 
 
 def skin(body, arm):
@@ -226,7 +355,14 @@ def export(path):
         export_morph=False,
         export_materials="EXPORT",
         export_image_format="WEBP",
-        export_image_quality=90,
+        export_image_quality=80,
+        # 12 skinned shells are vertex-heavy; meshopt keeps the GLB close to the
+        # plan's 2.5 MB target without a Draco decoder dependency. Three's
+        # GLTFLoader decodes EXT_meshopt_compression via its bundled
+        # MeshoptDecoder addon. TEXCOORD_1 survives compression (attribute
+        # slicing only; the accessors keep their semantics).
+        export_meshopt_compression_enable=True,
+        export_meshopt_extension="EXT_meshopt_compression",
         export_cameras=False,
         export_lights=False,
     )
@@ -284,19 +420,29 @@ def main():
     albedo_ao = alb_lin * (1.0 - AO_STRENGTH + AO_STRENGTH * ao_up)
     save_rgb("bunny_albedo_ao.png", linear_to_srgb(albedo_ao))
 
+    # ---- shell texture ---------------------------------------------------
+    # The body keeps its RGB albedo (cheap to compress); the shells get the
+    # baked tint + strand alpha at 512. The alpha channel is what costs bytes,
+    # and the shell only needs it on the silhouette, so a 512 RGBA texture is
+    # enough and keeps the GLB inside the plan's 2.5 MB target.
+    mask_px, mw, mh = load_rgba(os.path.join(TEX, "bunny_fur_mask.png"))
+    save_rgba(
+        "bunny_shell.png",
+        box_downsample(mask_px[..., :3], 2),
+        box_downsample(mask_px[..., 3], 2),
+    )
+
     # ---- material --------------------------------------------------------
     mat = build_material()
-    # point the albedo node at the AO-composited image
-    for node in mat.node_tree.nodes:
-        if node.type == "TEX_IMAGE" and node.image and "bunny_albedo" in node.image.name and "ao" not in node.image.name:
-            node.image = bpy.data.images.load(os.path.join(TEX, "bunny_albedo_ao.png"), check_existing=False)
-            node.image.colorspace_settings.name = "sRGB"
-            log("albedo node -> bunny_albedo_ao.png")
     body.data.materials.clear()
     body.data.materials.append(mat)
 
     # ---- skin to the existing armature ----------------------------------
     skin_info = skin(body, arm)
+
+    # ---- Stage 2: merged fur-shell stack --------------------------------
+    shell_mat = build_shell_material()
+    fur = make_shells(body, shell_mat)
 
     # ---- actions ---------------------------------------------------------
     stashed = stash_actions(arm)
@@ -304,13 +450,19 @@ def main():
 
     # ---- export ----------------------------------------------------------
     bpy.ops.object.select_all(action="DESELECT")
-    for ob in [body, arm, *eyes, *highlights]:
+    for ob in [body, fur, arm, *eyes, *highlights]:
         ob.select_set(True)
     bpy.context.view_layer.objects.active = arm
     export(OUT_GLB)
 
+    total_tris = len(body.data.polygons) + len(fur.data.polygons)
+    for ob in [*eyes, *highlights]:
+        total_tris += len(ob.data.polygons)
     report = {
         "body_tris": len(body.data.polygons),
+        "shell_layers": 12,
+        "shell_tris": len(fur.data.polygons),
+        "total_tris": total_tris,
         "skin": skin_info,
         "actions_stashed": stashed,
         "glb_bytes": os.path.getsize(OUT_GLB),
