@@ -17,8 +17,8 @@ const chromium = loadChromium();
 const REPO = path.resolve(__dirname, '..');
 const LIVE = process.argv[2] || 'https://colinstephens93.github.io/bunny-pet/';
 const OUT = path.join(REPO, 'verification');
-// Route 2b Stage 2 hero asset (2026-11-29 round 4: fur muzzle + eye-lid hoods).
-const PINNED_GLB_SHA256 = 'c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893';
+// Final visual pass (2026-11-29): upright Holland Lop posture, 3D LIC fur, glossy eyes, 4-toed paws.
+const PINNED_GLB_SHA256 = '3c1e6be0b1bc2bf58e03ec2be81dcf759838746c0d83d62061e5b4cabb3921c3';
 const checks = [];
 function check(name, ok, detail) {
   checks.push({ name, ok, detail });

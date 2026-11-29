@@ -299,6 +299,27 @@ async function recordClip(browser, name, durationMs, body) {
   await shot(p2, 'phone-facetight');
   await phone.close();
 
+  // Mandatory default phone gameplay framing (portrait mobile browser inner
+  // viewport matching Screenshot A / Reference B, HUD on, no accessories).
+  const phoneGameplay = await browser.newContext({
+    viewport: { width: 393, height: 630 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const pGame = await phoneGameplay.newPage();
+  pGame.on('pageerror', (err) => summary.errors.push(`phone-gameplay pageerror: ${err.message}`));
+  await pGame.goto(BASE, { waitUntil: 'load' });
+  await ready(pGame);
+  await pGame.evaluate(() => {
+    window.__melt.setContentment(0);
+    window.__melt.setAccessory('bow', false);
+    window.__melt.setAccessory('hat', false);
+  });
+  await setView(pGame, 'start', true);
+  await shot(pGame, 'phone-gameplay');
+  await phoneGameplay.close();
+
   // ---------- interaction clips ----------
   // Petting is scripted as two discrete stroke bursts (so the compress and the
   // spring-back both read), then continuous strokes through the melt. Fast,

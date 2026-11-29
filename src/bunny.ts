@@ -50,9 +50,9 @@ function applyFurFinish(material: THREE.MeshStandardMaterial): Record<string, TH
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.uniforms.uFurRimColor = { value: new THREE.Color(0xffd2a4) };
-    shader.uniforms.uFurRimStrength = { value: 0.06 };
-    shader.uniforms.uFurGrain = { value: 0.055 };
+    shader.uniforms.uFurRimColor = { value: new THREE.Color(0xffcfa0) };
+    shader.uniforms.uFurRimStrength = { value: 0.085 };
+    shader.uniforms.uFurGrain = { value: 0.075 };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -69,73 +69,81 @@ vFacePos = position;`,
         '#include <common>',
         `#include <common>
 uniform vec3 uFurRimColor;
-uniform float uFurRimStrength;
 uniform float uFurGrain;
+uniform float uFurRimStrength;
 uniform float uFaceMunch;
 varying vec3 vFacePos;`,
       )
       .replace(
         '#include <dithering_fragment>',
-        `float furRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.2);
-float g1 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-float g2 = fract(sin(dot(floor(gl_FragCoord.xy * 0.5), vec2(39.346, 11.135))) * 24634.6345);
-float furGrain = mix(g1, g2, 0.35);
+        `float furRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.1);
+// Multi-scale screen + bind-pose fur micro-grain so coat texture stays alive at phone zoom
+float g1 = fract(sin(dot(floor(gl_FragCoord.xy * 0.65), vec2(12.9898, 78.233))) * 43758.5453);
+float g2 = fract(sin(dot(floor(gl_FragCoord.xy * 0.28), vec2(39.346, 11.135))) * 24634.6345);
+float furGrain = mix(g1, g2, 0.52);
 gl_FragColor.rgb += uFurRimColor * furRim * uFurRimStrength;
 gl_FragColor.rgb *= 1.0 - uFurGrain * 0.5 + uFurGrain * furGrain;
 
-// ---------------------------------------------------------------- muzzle
-// The nose and mouth are fur now: no black button, no detached ellipse. Two
-// pad lobes are real geometry; the crisp part of the Y lives here, feathered
-// over 2-3 px so it can never read as an engraved line at 1:1.
-float faceFront = smoothstep(0.13, 0.21, -vFacePos.z);
+// ---------------------------------------------------------------- muzzle (Reference B forked Y)
+// Bind-pose space: fx = Blender X, fy = Blender Z (height), -vFacePos.z = Blender +Y (front).
+float faceFront = smoothstep(0.115, 0.175, -vFacePos.z);
 float fx = vFacePos.x;
 float fy = vFacePos.y;
+float ax = abs(fx);
 
-// pad/cheek AO boundary: a soft trough around the two lobes, kept off the
-// philtrum so the Y stays clean.
-float padRing = length(vec2(fx / 0.068, (fy - 0.296) / 0.052));
-float creaseDist = (padRing - 1.0) / 0.20;
-float crease = exp(-(creaseDist * creaseDist));
-crease *= smoothstep(0.262, 0.278, fy) * (1.0 - smoothstep(0.330, 0.346, fy));
-crease *= smoothstep(0.013, 0.033, abs(fx));
+// 1. Diagonal V-nostril arms of the forked Y: soft parted fur V from (0, 0.353) to (+-0.032, 0.370)
+float armSpan = smoothstep(0.040, 0.024, ax);
+float armTargetY = 0.353 + 0.54 * min(ax, 0.036) - 1.5 * min(ax, 0.036) * min(ax, 0.036);
+float armDy = (fy - armTargetY) / 0.0046;
+float yArms = exp(-(armDy * armDy)) * armSpan * smoothstep(-0.001, 0.005, ax);
 
-// Y philtrum: vertical groove from the nose cleft down to the mouth line
-float phBand = smoothstep(0.276, 0.288, fy) * (1.0 - smoothstep(0.306, 0.322, fy));
-float phd = fx / 0.0044;
-float philtrum = exp(-(phd * phd)) * phBand;
+// Subtle warm rosy-peach inner nostril blush tucked inside the V cleft
+float blushDy = (fy - (armTargetY - 0.0016)) / 0.0045;
+float noseBlush = exp(-(blushDy * blushDy)) * armSpan * smoothstep(0.002, 0.010, ax) * faceFront;
+gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.58, 0.25, 0.16), 0.24 * noseBlush);
 
-// nose cleft: a soft V at the top of the Y (fur-coloured, no leather button)
-float nvd = fx / 0.0075;
-float noseV = exp(-(nvd * nvd)) * smoothstep(0.303, 0.312, fy) * (1.0 - smoothstep(0.318, 0.328, fy));
-float nostd = (abs(fx) - 0.013) / 0.006;
-float nostril = exp(-(nostd * nostd)) * smoothstep(0.302, 0.310, fy) * (1.0 - smoothstep(0.316, 0.326, fy));
+// 2. Vertical philtrum stem parting the two plump whisker pads: fy = 0.320 .. 0.356
+float phBand = smoothstep(0.315, 0.326, fy) * (1.0 - smoothstep(0.351, 0.360, fy));
+float phDx = fx / 0.0046;
+float philtrum = exp(-(phDx * phDx)) * phBand;
 
-// thin mouth line: curves up at the corners; opens and widens on Munch
-float mrx = clamp(abs(fx) / 0.028, 0.0, 1.0);
-float mouthY = 0.2695 + 0.0050 * pow(mrx, 1.7) - 0.007 * uFaceMunch;
-float mouthSigma = 0.0017 + 0.0024 * uFaceMunch;
-float mdy = (fy - mouthY) / mouthSigma;
-float mouth = exp(-(mdy * mdy)) * (1.0 - smoothstep(0.023, 0.032, abs(fx)));
-float lipd = (fy - (mouthY - 0.006)) / 0.0045;
-float lip = exp(-(lipd * lipd)) * (1.0 - smoothstep(0.024, 0.036, abs(fx)));
-float noseHd = length(vec2(fx / 0.022, (fy - 0.313) / 0.018));
-float noseHalo = exp(-(noseHd * noseHd));
+// 3. Inverted-W under-pad tuck along the bottom of the two whisker pads
+float padArch = 0.320 - 0.0055 * sin(clamp(ax / 0.052, 0.0, 1.0) * 3.14159);
+float underPadDy = (fy - padArch) / 0.0065;
+float underPad = exp(-(underPadDy * underPadDy)) * smoothstep(0.064, 0.026, ax) * smoothstep(0.002, 0.012, ax);
 
-float shade = (0.20 * crease + 0.40 * philtrum + 0.16 * noseV + 0.10 * nostril + 0.10 * lip + 0.06 * noseHalo) * faceFront;
-gl_FragColor.rgb *= 1.0 - shade;
-float lineMask = clamp(0.90 * mouth + 0.10 * philtrum, 0.0, 1.0) * faceFront;
-gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.105, 0.048, 0.026), lineMask);
-float lobeD = length(vec2((abs(fx) - 0.030) / 0.021, (fy - 0.293) / 0.019));
-float lobes = exp(-(lobeD * lobeD)) * faceFront;
-gl_FragColor.rgb *= 1.0 + 0.038 * lobes;
+// 4. Munch mouth opening right at the base of the philtrum during feeding
+float munchY = 0.320 - 0.005 * uFaceMunch;
+float munchSigma = 0.0016 + 0.0032 * uFaceMunch;
+float mdy = (fy - munchY) / munchSigma;
+float munchMouth = exp(-(mdy * mdy)) * (1.0 - smoothstep(0.016, 0.028, ax)) * (0.14 + 0.86 * uFaceMunch);
 
-// lower-lid shadow: seats each bead in its socket
-float exL = (fx + 0.118) / 0.030;
-float eyL = (fy - 0.444) / 0.024;
-float exR = (fx - 0.118) / 0.030;
-float eyR = (fy - 0.444) / 0.024;
-float socket = exp(-((exL * exL + eyL * eyL) * 1.4)) + exp(-((exR * exR + eyR * eyR) * 1.4));
-gl_FragColor.rgb *= 1.0 - 0.07 * socket * faceFront;
+// Soft parted-fur Y-shading (modulated slightly by furGrain so it reads as fur, never paint!)
+float furBreak = 0.88 + 0.24 * furGrain;
+float yCore = clamp((0.76 * yArms + 0.72 * philtrum) * furBreak + 0.85 * munchMouth, 0.0, 1.0) * faceFront;
+float softAmbient = clamp(0.24 * underPad + 0.18 * yArms + 0.16 * philtrum, 0.0, 0.45) * faceFront;
+gl_FragColor.rgb *= 1.0 - softAmbient;
+gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.21, 0.076, 0.038), 0.56 * yCore);
+
+// Gentle warm lift on the two whisker-pad cushions
+float lobeD = length(vec2((ax - 0.036) / 0.028, (fy - 0.344) / 0.024));
+gl_FragColor.rgb *= 1.0 + 0.045 * exp(-(lobeD * lobeD)) * faceFront;
+
+// 5. Crisp warm toe-cleft shading on the 4-toed front paws so toes read at phone distance
+float pawFront = smoothstep(0.160, 0.195, -vFacePos.z) * smoothstep(0.058, 0.026, fy) * smoothstep(0.001, 0.008, fy);
+float c1 = exp(-pow((ax - 0.043) / 0.0046, 2.0));
+float c2 = exp(-pow((ax - 0.074) / 0.0046, 2.0));
+float c3 = exp(-pow((ax - 0.105) / 0.0046, 2.0));
+float toeShade = clamp(c1 + c2 + c3, 0.0, 1.0) * pawFront;
+gl_FragColor.rgb *= 1.0 - 0.24 * toeShade;
+
+// 6. Soft eye-socket seat around (+-0.100, fy = 0.452)
+float exL = (fx + 0.100) / 0.028;
+float eyL = (fy - 0.452) / 0.026;
+float exR = (fx - 0.100) / 0.028;
+float eyR = (fy - 0.452) / 0.026;
+float socket = exp(-((exL * exL + eyL * eyL) * 1.35)) + exp(-((exR * exR + eyR * eyR) * 1.35));
+gl_FragColor.rgb *= 1.0 - 0.08 * socket * smoothstep(0.08, 0.13, -vFacePos.z);
 #include <dithering_fragment>`,
       );
   };
@@ -144,13 +152,16 @@ gl_FragColor.rgb *= 1.0 - 0.07 * socket * faceFront;
 }
 
 /**
- * Eye bead edge: a ~4 px feathered rim (in eye-local radius, which is ~0.2 of
- * the bead radius) instead of the old 2 px hard oval. The upper hood itself is
- * separate fur geometry (Eye_Lid_L/R); this only softens the bead into it.
+ * Glossy, dark, visibly-alive rabbit eye shader:
+ *   - ~4 px feathered outer silhouette (0.74 -> 1.00 of radius)
+ *   - deep espresso core + subtle warm chocolate lower iris depth
+ *   - crisp upper-front wet catchlight + soft secondary moisture glint
+ *   - blink-aware (uEyeClosed fades catchlights and softens closed slit)
  */
-function setupEyeMaterial(material: THREE.MeshStandardMaterial, radius: number): void {
+function setupEyeMaterial(material: THREE.MeshStandardMaterial, radius: number): Record<string, THREE.IUniform> {
   const uniforms: Record<string, THREE.IUniform> = {
     uEyeRadius: { value: Math.max(radius, 1e-4) },
+    uEyeClosed: { value: 0 },
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -170,14 +181,43 @@ vEyePos = position;`,
         '#include <common>',
         `#include <common>
 uniform float uEyeRadius;
+uniform float uEyeClosed;
 varying vec3 vEyePos;`,
       )
       .replace(
         '#include <dithering_fragment>',
-        `float eyeR = length(vEyePos.xy) / uEyeRadius;
-gl_FragColor.a *= 1.0 - smoothstep(0.78, 1.0, eyeR);
-float lidShade = smoothstep(0.30, 0.95, vEyePos.y / uEyeRadius) * 0.28;
-gl_FragColor.rgb *= 1.0 - lidShade;
+        `vec2 ep = vEyePos.xy / uEyeRadius;
+float eyeR = length(ep);
+float openVis = 1.0 - smoothstep(0.18, 0.62, uEyeClosed);
+
+// Soft ~4 px feathered outer rim so sides/bottom blend organically into socket fur
+gl_FragColor.a *= 1.0 - smoothstep(0.74, 1.00, eyeR);
+
+// Deep glossy jet-espresso base + subtle warm amber-chocolate lower iris crescent
+vec3 deepCore = vec3(0.008, 0.005, 0.004);
+float irisCrescent = smoothstep(0.15, -0.52, ep.y) * (1.0 - smoothstep(0.38, 0.82, eyeR));
+vec3 eyeCol = deepCore + vec3(0.036, 0.015, 0.006) * irisCrescent * openVis;
+
+// Wet corneal Fresnel sheen
+float ndv = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
+eyeCol += vec3(0.055, 0.042, 0.032) * pow(1.0 - ndv, 3.0) * openVis;
+
+// Crisp primary upper-front window catchlight (natural wet pinpoint reflection that survives phone zoom)
+float hlDist1 = length((ep - vec2(0.15, 0.27)) / vec2(0.135, 0.120));
+float catch1 = 1.0 - smoothstep(0.38, 1.0, hlDist1);
+// Subtle secondary soft moisture glint
+float hlDist2 = length((ep - vec2(-0.18, -0.32)) / vec2(0.12, 0.10));
+float catch2 = (1.0 - smoothstep(0.35, 1.0, hlDist2)) * 0.18;
+
+eyeCol += vec3(0.96, 0.91, 0.84) * (catch1 * 0.92 + catch2) * openVis;
+
+// Upper brow overhang shadow across the very top of the eyeball
+float browShade = smoothstep(0.38, 0.92, ep.y) * 0.42;
+eyeCol *= 1.0 - browShade;
+
+// When closed (blink / Melt), warm the thin slit slightly so it reads as a soft lash crease
+eyeCol = mix(eyeCol, vec3(0.085, 0.036, 0.018), smoothstep(0.55, 0.95, uEyeClosed));
+gl_FragColor.rgb = eyeCol;
 #include <dithering_fragment>`,
       );
   };
@@ -185,19 +225,17 @@ gl_FragColor.rgb *= 1.0 - lidShade;
   material.depthWrite = true;
   material.alphaTest = 0;
   material.needsUpdate = true;
+  return uniforms;
 }
 
 /**
- * Fur-overhang lid hood. The geometry is built in eye geometry space, so the
- * local radius (normalised by the eye's own radius) drives a soft alpha edge:
- * wide on top (~0.6 of the eye radius, the reference's soft top gradient),
- * narrow at the sides and bottom (~0.13, the ~4 px feather). The band is
- * darkened toward its inner edge so it reads as an upper-lid shadow rather
- * than a pasted-on rim.
+ * Fur-overhang upper brow hood: matches the warm ginger brow coat (never a pale
+ * plastic ring) and tracks uEyeClosed so blinks/Melts leave zero oval halo.
  */
-function setupLidMaterial(material: THREE.MeshStandardMaterial, radius: number): void {
+function setupLidMaterial(material: THREE.MeshStandardMaterial, radius: number): Record<string, THREE.IUniform> {
   const uniforms: Record<string, THREE.IUniform> = {
     uLidRadius: { value: Math.max(radius, 1e-4) },
+    uEyeClosed: { value: 0 },
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -217,6 +255,7 @@ vLidPos = position;`,
         '#include <common>',
         `#include <common>
 uniform float uLidRadius;
+uniform float uEyeClosed;
 varying vec3 vLidPos;`,
       )
       .replace(
@@ -225,13 +264,14 @@ varying vec3 vLidPos;`,
 vec2 lidXY = vLidPos.xy / uLidRadius;
 float lidR = length(lidXY);
 float lidUp = lidR > 1e-4 ? clamp(lidXY.y / lidR, 0.0, 1.0) : 1.0;
-float lidStart = mix(0.80, 0.55, lidUp);
-float lidEnd = mix(0.99, 0.82, lidUp);
-float lidFeather = smoothstep(lidStart, lidEnd, lidR);
-diffuseColor.a *= lidFeather;
-diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(0.20, 0.90, lidFeather));
-float lidGrain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-diffuseColor.rgb *= 0.94 + 0.12 * lidGrain;`,
+float upperMask = smoothstep(0.05, 0.55, lidXY.y);
+float lidStart = mix(0.88, 0.64, lidUp);
+float lidEnd = mix(1.02, 0.90, lidUp);
+float lidFeather = smoothstep(lidStart, lidEnd, lidR) * (1.0 - smoothstep(1.02, 1.20, lidR));
+diffuseColor.a *= lidFeather * upperMask * 0.78 * (1.0 - 0.65 * smoothstep(0.50, 0.95, uEyeClosed));
+diffuseColor.rgb *= mix(0.58, 0.88, smoothstep(0.15, 0.85, lidFeather));
+float lidGrain = fract(sin(dot(floor(gl_FragCoord.xy * 0.65), vec2(12.9898, 78.233))) * 43758.5453);
+diffuseColor.rgb *= 0.93 + 0.14 * lidGrain;`,
       );
   };
   material.transparent = true;
@@ -240,17 +280,14 @@ diffuseColor.rgb *= 0.94 + 0.12 * lidGrain;`,
   material.alphaTest = 0;
   material.side = THREE.FrontSide;
   material.needsUpdate = true;
+  return uniforms;
 }
 
 
 /**
  * Stage 2 fur shells: one blended draw containing all twelve layers.
- *
- * The layer coordinate is the TEXCOORD_1 attribute (uv1) that the GLB carries
- * for exactly this pass; it is renamed to `shellUv` at load so the attribute
- * cannot collide with the standard material's own `uv1` handling. The mask's
- * alpha is the strand coverage; per-cell strand lengths taper the stack so the
- * fringe breaks into clumps rather than a uniform halo.
+ * Uses multi-scale tuft clumping so strands survive phone zoom, and warm root->tip
+ * tinting without the dark grazing soot ring.
  */
 function applyShellFinish(material: THREE.MeshStandardMaterial): Record<string, THREE.IUniform> {
   const uniforms: Record<string, THREE.IUniform> = {
@@ -286,27 +323,26 @@ varying vec2 vShellUv;`,
         '#include <map_fragment>',
         `#include <map_fragment>
 float layer = clamp(vLayer, 0.0, 1.0);
-// Per-cell strand length: most cells stop near the root, the longest guard
-// hairs survive to the outer layer. This is what makes the silhouette ragged
-// instead of a uniformly inflated copy.
-vec2 cellUv = floor(vMapUv * 640.0);
-float cell = fract(sin(dot(cellUv, vec2(12.9898, 78.233))) * 43758.5453);
-float endLayer = 0.18 + 0.82 * pow(cell, 3.0);
-float taper = 1.0 - smoothstep(endLayer - 0.12, endLayer + 0.10, layer);
-diffuseColor.a *= taper * (1.0 - 0.30 * layer) * uShellFade;
-// root-to-tip depth: the root sits in shadow, the tip catches the light
-diffuseColor.rgb *= mix(0.80, 0.94, layer);
-float shellGrain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+// Multi-scale tuft + strand cells so silhouette clusters read at BOTH phone gameplay and close-up
+vec2 cellFine = floor(vMapUv * 460.0);
+vec2 cellTuft = floor(vMapUv * 175.0);
+float hFine = fract(sin(dot(cellFine, vec2(12.9898, 78.233))) * 43758.5453);
+float hTuft = fract(sin(dot(cellTuft, vec2(41.2317, 19.871))) * 29431.7193);
+float cell = mix(hFine, hTuft, 0.45);
+float endLayer = 0.22 + 0.78 * pow(cell, 2.35);
+float taper = 1.0 - smoothstep(endLayer - 0.13, endLayer + 0.11, layer);
+diffuseColor.a *= taper * (1.0 - 0.24 * layer) * uShellFade;
+// Warm, cohesive ginger-sienna fringe matching the lit crown & ear coat seamlessly
+diffuseColor.rgb *= mix(0.84, 0.96, layer);
+float shellGrain = fract(sin(dot(floor(gl_FragCoord.xy * 0.65), vec2(12.9898, 78.233))) * 43758.5453);
 diffuseColor.rgb *= 0.97 + 0.06 * shellGrain;`,
       )
       .replace(
         '#include <normal_fragment_begin>',
         `#include <normal_fragment_begin>
-// Keep the fur where fur belongs: the silhouette and the grazing rim. Front-
-// facing shell cells are faded so eight to twelve layers do not turn the coat
-// interior into a stipple; the baked grain already carries the surface.
+// Keep interior coat 100% clean & silky while blooming full ragged fur fringe on silhouette
 float shellNdv = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
-float shellEdge = smoothstep(0.45, 0.90, 1.0 - shellNdv);
+float shellEdge = smoothstep(0.46, 0.88, 1.0 - shellNdv);
 diffuseColor.a *= mix(0.0, 1.0, shellEdge);`,
       );
   };
@@ -331,6 +367,10 @@ export class BunnyRig {
   private melted = false;
   private readonly eyeBlacks: THREE.Mesh[] = [];
   private readonly eyeBlackBase: THREE.Vector3[] = [];
+  private readonly eyeLids: THREE.Mesh[] = [];
+  private readonly eyeLidBase: THREE.Vector3[] = [];
+  private readonly eyeUniformsList: Record<string, THREE.IUniform>[] = [];
+  private readonly lidUniformsList: Record<string, THREE.IUniform>[] = [];
   private readonly shellMeshes: THREE.Mesh[] = [];
   private furMesh: THREE.Mesh | null = null;
   private furLayerStarts: number[] = [];
@@ -400,7 +440,7 @@ export class BunnyRig {
     // The muzzle is shader-drawn now, so the feeding anchor is a point in the
     // head bone's rest-local space (it tracks Head lean/dip/scale).
     this.group.updateMatrixWorld(true);
-    const mouthWorld = this.model.localToWorld(new THREE.Vector3(0, 0.278, -0.243));
+    const mouthWorld = this.model.localToWorld(new THREE.Vector3(0, 0.324, -0.238));
     this.mouthAnchorLocal = this.head.worldToLocal(mouthWorld.clone());
 
     this.touched.push(
@@ -430,7 +470,7 @@ export class BunnyRig {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = false;
       const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
       const name = material?.name ?? '';
       if (name === 'Eye_Black') {
@@ -439,27 +479,27 @@ export class BunnyRig {
         mesh.castShadow = false;
         mesh.renderOrder = 1; // before the lid hood, after the opaque body
         if (!seenMaterials.has(material)) {
-          setupEyeMaterial(material as THREE.MeshStandardMaterial, eyeLocalRadius);
+          this.eyeUniformsList.push(setupEyeMaterial(material as THREE.MeshStandardMaterial, eyeLocalRadius));
           seenMaterials.add(material);
         }
       } else if (name === 'Eye_Highlight') {
         highlightMeshes.push(mesh);
         mesh.castShadow = false;
       } else if (name === 'Lid_Fur') {
-        // Fur-overhang hood: a real mesh (so the rim catches light) with a
-        // transparent feathered inner edge; never in the shadow pass.
+        // Fur-overhang hood: tracks blink scale alongside Eye_Black so no oval ring remains on close.
+        this.eyeLids.push(mesh);
+        this.eyeLidBase.push(mesh.scale.clone());
         mesh.castShadow = false;
-        mesh.receiveShadow = true;
         mesh.renderOrder = 3;
         if (!seenMaterials.has(material)) {
-          setupLidMaterial(material as THREE.MeshStandardMaterial, eyeLocalRadius);
+          this.lidUniformsList.push(setupLidMaterial(material as THREE.MeshStandardMaterial, eyeLocalRadius));
           seenMaterials.add(material);
         }
       } else if (name === 'Fur_Shell') {
         // Stage 2's blended shell pass must never enter the shadow map; only
-        // the opaque base body casts. Wired now so the flag is already right.
+        // the opaque base body casts. Disabling receiveShadow prevents hard
+        // shadow-map self-shadow mismatches between outer shells and inner body.
         mesh.castShadow = false;
-        mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         mesh.renderOrder = 2;
         this.shellMeshes.push(mesh);
@@ -684,7 +724,7 @@ export class BunnyRig {
     material.premultipliedAlpha = false;
     // Under-fur sits a touch darker than the lit coat; without this the
     // outward-displaced shells catch the key light and read as cream dust.
-    material.color.setScalar(0.95);
+    material.color.setRGB(1.0, 0.98, 0.95);
     material.needsUpdate = true;
     this.applyShellLod(12);
   }
@@ -855,12 +895,18 @@ export class BunnyRig {
     this.group.scale.x *= 1 + 0.042 * squash;
     this.group.scale.z *= 1 + 0.042 * squash;
 
-    // Eyes: direct scale is the deterministic equivalent of the EyesClosed layer.
+    // Eyes & furry brow hoods: scale together on blink/Melt so no fixed oval ring remains.
     const closed = THREE.MathUtils.clamp(state.eyesClosed, 0, 1);
     for (let i = 0; i < this.eyeBlacks.length; i++) {
       const base = this.eyeBlackBase[i];
       this.eyeBlacks[i].scale.set(base.x, base.y * (1 - 0.92 * closed), base.z);
     }
+    for (let i = 0; i < this.eyeLids.length; i++) {
+      const base = this.eyeLidBase[i];
+      this.eyeLids[i].scale.set(base.x, base.y * (1 - 0.88 * closed), base.z);
+    }
+    for (const u of this.eyeUniformsList) u.uEyeClosed.value = closed;
+    for (const u of this.lidUniformsList) u.uEyeClosed.value = closed;
     for (const highlight of this.highlights) {
       // Keep the catchlight inside the eyeball even when the eye is open; the
       // supplied highlight nodes sit on the outer rim.

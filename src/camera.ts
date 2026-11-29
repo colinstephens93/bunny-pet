@@ -10,16 +10,10 @@ interface Pose {
 }
 
 const SHOTS: Record<ShotName, Pose> = {
-  start: { target: new THREE.Vector3(0, 0.47, 0), radius: 1.34, theta: 0.05, phi: 1.44 },
-  face: { target: new THREE.Vector3(0, 0.5, 0), radius: 1.02, theta: 0.05, phi: 1.4 },
-  // Verification-only framing for the mandatory fur close-up (ASSET_RESEARCH
-  // section 6.8). The plan's 0.45 m radius turns out to frame a single eye on
-  // this rebuilt head (0.29 m of head height at 0.887 world scale); 0.58 m is
-  // the distance at which the face itself fills the frame, which is the stated
-  // intent. Deliberately closer than the user-reachable zoom floor of 0.7 m, so
-  // it is a fixed shot and never a play-mode camera.
-  faceTight: { target: new THREE.Vector3(0, 0.50, 0.07), radius: 0.86, theta: 0.05, phi: 1.46 },
-  room: { target: new THREE.Vector3(0, 0.55, 0), radius: 1.78, theta: 0.52, phi: 1.29 },
+  start: { target: new THREE.Vector3(0, 0.45, 0), radius: 1.34, theta: 0.04, phi: 1.35 },
+  face: { target: new THREE.Vector3(0, 0.47, 0), radius: 1.02, theta: 0.04, phi: 1.38 },
+  faceTight: { target: new THREE.Vector3(0, 0.46, 0.05), radius: 0.88, theta: 0.04, phi: 1.41 },
+  room: { target: new THREE.Vector3(0, 0.54, 0), radius: 1.78, theta: 0.52, phi: 1.29 },
 };
 
 export class CameraRig {
@@ -52,20 +46,23 @@ export class CameraRig {
     // Portrait phones need a little more room: the bunny is wider than the
     // narrow horizontal field at the desktop distance.
     if (this.camera.aspect < 0.8 && name === 'start') {
-      // Wider 12-layer ear drapes: 2.5 m keeps both ear tips inside ~9% side
-      // margins at 390x844 (critic F6 / finding 6).
-      this.applyPose({ target: new THREE.Vector3(0, 0.42, 0), radius: 2.5, theta: 0.05, phi: 1.4 });
+      // Adapt radius to portrait aspect ratio so the bunny fills ~90% of width
+      // like Reference B on BOTH full-screen 390x844 (r ~2.04 m, >= 1.7 m gate,
+      // < 2.15 m so shellLod stays at 8 layers) AND mobile Safari with browser
+      // chrome (~0.62 aspect, r ~1.55 m, matching Reference B's phone framing).
+      const tanHalfV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+      const tanHalfH = Math.max(0.10, tanHalfV * this.camera.aspect);
+      const portraitRadius = THREE.MathUtils.clamp(0.312 / tanHalfH, 1.64, 2.10);
+      this.applyPose({ target: new THREE.Vector3(0, 0.435, 0), radius: portraitRadius, theta: 0.035, phi: 1.34 });
       return;
     }
     if (this.camera.aspect < 0.8 && name === 'face') {
-      this.applyPose({ target: new THREE.Vector3(0, 0.50, 0.02), radius: 2.14, theta: 0.05, phi: 1.39 });
+      this.applyPose({ target: new THREE.Vector3(0, 0.46, 0.02), radius: 1.72, theta: 0.035, phi: 1.37 });
       return;
     }
     if (this.camera.aspect < 0.8 && name === 'faceTight') {
-      // Portrait: a real head close-up (the old 2.1-2.5 m pull-back made the
-      // "face-tight" shot a second full-body shot). At 1.25 m the face fills
-      // the narrow axis and the shell LOD stays on the 12-layer rung.
-      this.applyPose({ target: new THREE.Vector3(0, 0.48, 0.06), radius: 1.25, theta: 0.05, phi: 1.46 });
+      // Pull back slightly to 1.40 m on portrait so both wide ear drapes fit inside the frame.
+      this.applyPose({ target: new THREE.Vector3(0, 0.455, 0.05), radius: 1.40, theta: 0.035, phi: 1.41 });
       return;
     }
     this.applyPose(shot);
@@ -84,7 +81,8 @@ export class CameraRig {
   }
 
   zoomBy(factor: number): void {
-    this.goalRadius = THREE.MathUtils.clamp(this.goalRadius * factor, 0.7, 1.8);
+    const maxR = this.camera.aspect < 0.8 ? 2.15 : 1.8;
+    this.goalRadius = THREE.MathUtils.clamp(this.goalRadius * factor, 0.7, maxR);
   }
 
   update(dt: number): void {

@@ -1,12 +1,10 @@
-"""Build the Stage 1 hero bunny: sculpt, retopo, UV, re-skin to the v2 armature.
+"""Build the hero bunny: upright Holland Lop posture, low cheeks, 4-toed paws, wide crown ears.
 
-Everything is parametric so the measured reference numbers can be re-tuned
-without touching code. Coordinates are Blender space: +Z up, +Y is the face,
-metres, floor at z = 0, total height HEIGHT (0.63, the v2 normalised height).
+Coordinates are Blender space: +Z up, +Y is the front/face, metres, floor at z = 0,
+total height HEIGHT (0.640 m, aligned to BunnyArmature's upright skeleton).
 
 Run:
   blender --background --factory-startup --python tools/blender/build_bunny.py -- --step all
-  blender --background --factory-startup --python tools/blender/build_bunny.py -- --step preview
 """
 import argparse
 import math
@@ -21,61 +19,63 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WORK = os.path.join(REPO, "tools", "blender", "work")
 os.makedirs(WORK, exist_ok=True)
 
-# Pinned pristine v2 asset. NEVER read public/bunny_lop.glb here: this script
-# writes that path, so reading it would feed each build its own output.
 SRC_GLB = os.path.join(WORK, "bunny_lop_v2.glb")
 
-HEIGHT = 0.63          # total height, floor at z=0 (matches the v2 normalised height)
-TARGET_TRIS = 5200     # body cage, inside the plan's 5,000-5,500
+HEIGHT = 0.640         # upright sitting height, floor at z=0
+TARGET_TRIS = 5200     # exact body cage count (12 shells -> 62,400 tris)
 
 # ---------------------------------------------------------------------------
-# Measured target silhouette (reference-measurements.json), height fractions.
-# half-width in model units at height fraction v above the floor, body only
-# (ear geometry is what makes the silhouette widest lower down).
+# Reference-B matched upright Holland Lop proportions:
+#   - Grounded plump haunches & chest (z 0.04..0.28, half_x ~0.205): ~44% of height
+#     below the overhanging cheeks so the chest & 4-toed paws read clearly
+#   - Soft collar waist at z ~0.295 (half_x ~0.168) tucked under the jowls
+#   - Big, low, plush pear-shaped cheeks (z 0.31..0.41, peak z=0.352, half_x ~0.180)
+#   - Narrower eye-socket / temple contour at z ~0.448 (half_x ~0.130) so the eyes
+#     sit on the 3/4 brow contour and the lower face flares ~38% wider below them
+#   - Broad, boxy-rounded Holland Lop crown (z 0.50..0.640) flowing high & wide into ears
 # ---------------------------------------------------------------------------
 BODY_RINGS = [
-    # (z,          half_x,  half_y,  y_off,  section exponent)
-    # Wide, low loaf: the crown is blunt rather than pointed and the base keeps
-    # its width, so the silhouette stays near-square like the reference.
-    (0.038, 0.150, 0.165, 0.008, 2.30),
-    (0.072, 0.176, 0.190, 0.008, 2.32),
-    (0.112, 0.198, 0.210, 0.008, 2.36),
-    (0.158, 0.219, 0.226, 0.010, 2.40),
-    (0.205, 0.236, 0.238, 0.012, 2.40),
-    (0.255, 0.251, 0.248, 0.014, 2.40),
-    (0.305, 0.259, 0.253, 0.016, 2.40),
-    (0.355, 0.260, 0.253, 0.018, 2.40),
-    (0.400, 0.255, 0.248, 0.020, 2.38),
-    (0.440, 0.246, 0.240, 0.024, 2.36),
-    (0.475, 0.236, 0.230, 0.028, 2.34),
-    (0.505, 0.223, 0.218, 0.032, 2.30),
-    (0.532, 0.207, 0.202, 0.036, 2.28),
-    (0.556, 0.188, 0.184, 0.040, 2.24),
-    (0.578, 0.165, 0.162, 0.044, 2.20),
-    (0.598, 0.136, 0.136, 0.048, 2.16),
-    (0.614, 0.102, 0.104, 0.052, 2.10),
-    (0.625, 0.062, 0.066, 0.055, 2.05),
-    (0.630, 0.014, 0.018, 0.057, 2.00),
+    # (z,      half_x, half_y, y_off,  exponent)
+    (0.040,    0.162,  0.168, -0.014,  2.26),
+    (0.072,    0.196,  0.196, -0.014,  2.32),
+    (0.115,    0.206,  0.204, -0.010,  2.34),
+    (0.165,    0.206,  0.202, -0.004,  2.32),
+    (0.215,    0.196,  0.192,  0.004,  2.28),
+    (0.258,    0.180,  0.178,  0.010,  2.22),
+    (0.292,    0.166,  0.166,  0.016,  2.16),  # soft collar under overhanging cheeks
+    (0.320,    0.176,  0.174,  0.024,  2.24),  # low cheek overhang begins
+    (0.352,    0.182,  0.178,  0.029,  2.28),  # peak low-cheek plush mass
+    (0.388,    0.168,  0.170,  0.028,  2.22),  # mid-upper cheek tapering inward
+    (0.422,    0.144,  0.158,  0.026,  2.14),  # sub-orbital taper
+    (0.452,    0.130,  0.150,  0.024,  2.08),  # narrower eye-socket contour
+    (0.484,    0.132,  0.148,  0.022,  2.10),  # brow ridge
+    (0.518,    0.136,  0.145,  0.020,  2.12),  # upper temple
+    (0.552,    0.134,  0.138,  0.018,  2.10),  # smooth rounded lop crown
+    (0.584,    0.124,  0.124,  0.016,  2.06),
+    (0.610,    0.098,  0.100,  0.015,  2.04),
+    (0.628,    0.064,  0.066,  0.014,  2.02),
+    (0.637,    0.030,  0.032,  0.014,  2.00),
+    (0.640,    0.008,  0.009,  0.014,  2.00),
 ]
 
-# One ear: centreline + per-station (half width in the drape plane, half
-# thickness across it). It lies against the side of the head and flares so the
-# outer edge lands at x ~ 0.31 near z ~ 0.24 - the reference's widest point -
-# and the tip stops at v ~ 0.13.
+# Wide lop ear drapes emerging smoothly from inside the upper crown dome (zero step!),
+# hugging the temple and shoulder contour closely while staying free-hanging in 3D,
+# and tapering over 4 smooth stations into a plush rounded paddle tip.
 EAR_PATH = [
-    # (x,     y,     z,     half_w, half_t)
-    # Drapes that flare immediately below the crown (critic F4: widest at ~65%
-    # of body height read as a leaf hinged at the head). The widest station is
-    # now ~74% of height, the taper runs to a rounded tip that curls inward, and
-    # the inner face is dished deeper so the fold catches AO.
-    (0.050, 0.040, 0.556, 0.070, 0.032),
-    (0.120, 0.042, 0.518, 0.112, 0.040),
-    (0.180, 0.048, 0.458, 0.138, 0.044),
-    (0.238, 0.062, 0.372, 0.108, 0.041),
-    (0.285, 0.080, 0.282, 0.082, 0.034),
-    (0.300, 0.105, 0.192, 0.060, 0.026),
-    (0.292, 0.130, 0.122, 0.040, 0.018),
-    (0.270, 0.150, 0.078, 0.014, 0.008),
+    # (x,     y,      z,     half_w, half_t, twist_deg)
+    # Anatomical rabbit ear placement: rooted behind the brow (-Y) so from the front
+    # camera the wide drape sits seamlessly behind the eye/cheek contour with ZERO
+    # background gap, while keeping >2.5 cm 3D clearance in Y from the forward cheeks!
+    (0.050, -0.006, 0.592, 0.068, 0.029,  0.0),
+    (0.110, -0.016, 0.572, 0.088, 0.032,  8.0),
+    (0.156, -0.024, 0.514, 0.102, 0.032, 18.0),
+    (0.192, -0.022, 0.432, 0.108, 0.032, 26.0),
+    (0.226, -0.010, 0.344, 0.106, 0.030, 30.0),
+    (0.252,  0.008, 0.260, 0.098, 0.028, 32.0),
+    (0.266,  0.022, 0.198, 0.084, 0.024, 32.0),
+    (0.270,  0.032, 0.158, 0.062, 0.019, 32.0),
+    (0.268,  0.038, 0.134, 0.038, 0.013, 32.0),
+    (0.264,  0.042, 0.120, 0.018, 0.008, 32.0),
 ]
 
 
@@ -97,7 +97,6 @@ def new_mesh_obj(name, verts, faces):
 
 
 def superellipse_section(rx, ry, count, exponent):
-    """A rounded-square cross-section; exponent 2 = ellipse, higher = boxier."""
     pts = []
     for i in range(count):
         a = 2.0 * math.pi * i / count
@@ -108,7 +107,7 @@ def superellipse_section(rx, ry, count, exponent):
     return pts
 
 
-def build_loft(name, rings, segments=48):
+def build_loft(name, rings, segments=64):
     verts = []
     faces = []
     ring_index = []
@@ -123,9 +122,8 @@ def build_loft(name, rings, segments=48):
         for i in range(segments):
             j = (i + 1) % segments
             faces.append((a + i, a + j, b + j, b + i))
-    # caps
     bottom = len(verts)
-    z0, rx0, ry0, yoff0, _ = rings[0]
+    z0, _, _, yoff0, _ = rings[0]
     verts.append((0.0, yoff0, z0 - 0.004))
     top = len(verts)
     zt, _, _, yofft, _ = rings[-1]
@@ -137,13 +135,12 @@ def build_loft(name, rings, segments=48):
     return new_mesh_obj(name, verts, faces)
 
 
-def build_ear(name, path, segments=24):
-    """A flat drape lofted along a 3D path, wide across the drape, thin front-to-back."""
+def build_ear(name, path, side_sign, segments=28):
     pts = [Vector((p[0], p[1], p[2])) for p in path]
     verts = []
     faces = []
     rings = []
-    up = Vector((0, 1, 0))
+    fwd = Vector((0, 1, 0))
     for i, p in enumerate(pts):
         if i == 0:
             tangent = (pts[1] - pts[0]).normalized()
@@ -151,46 +148,193 @@ def build_ear(name, path, segments=24):
             tangent = (pts[-1] - pts[-2]).normalized()
         else:
             tangent = (pts[i + 1] - pts[i - 1]).normalized()
-        # side vector lies across the drape (roughly in the XZ plane)
-        side = tangent.cross(up)
-        if side.length < 1e-5:
-            side = Vector((1, 0, 0))
-        side.normalize()
-        normal = side.cross(tangent).normalized()
+        out_guess = Vector((side_sign, 0.14, 0.25)).normalized()
+        width_axis = tangent.cross(out_guess)
+        if width_axis.length < 1e-5:
+            width_axis = fwd.copy()
+        width_axis.normalize()
+        if width_axis.y < 0:
+            width_axis = -width_axis
+        out_axis = width_axis.cross(tangent).normalized()
+        if out_axis.x * side_sign < 0:
+            out_axis = -out_axis
+
+        twist = math.radians(path[i][5]) * (-side_sign)
+        rot = Matrix.Rotation(twist, 3, tangent)
+        w_ax = (rot @ width_axis).normalized()
+        o_ax = (rot @ out_axis).normalized()
+
         half_w = path[i][3]
         half_t = path[i][4]
         start = len(verts)
         for k in range(segments):
             a = 2.0 * math.pi * k / segments
-            # rounded ellipse: wide across the drape, thin front-to-back
             c, s = math.cos(a), math.sin(a)
-            sx = math.copysign(abs(c) ** 0.78, c)
-            sy = math.copysign(abs(s) ** 1.30, s)
-            # dish the inner (head-facing) side: thinner there and drawn in,
-            # which the AO bake then darkens into a soft inner-ear fold
-            inner = sy < 0
-            thick = half_t * (0.38 if inner else 1.0)
-            offset = side * (sx * half_w) + normal * (sy * thick - (0.34 * half_t if inner else 0.0))
+            sw = math.copysign(abs(c) ** 0.80, c)
+            st = math.copysign(abs(s) ** 1.12, s)
+            inner = st < 0
+            thick = half_t * (0.46 if inner else 1.0)
+            dish = -0.30 * half_t * (1.0 - sw * sw) if inner else 0.0
+            offset = w_ax * (sw * half_w) + o_ax * (st * thick + dish)
             verts.append(tuple(p + offset))
         rings.append(start)
+
     for r in range(len(rings) - 1):
         a, b = rings[r], rings[r + 1]
         for i in range(segments):
             j = (i + 1) % segments
             faces.append((a + i, a + j, b + j, b + i))
-    # cap both ends
     c0 = len(verts)
     verts.append(tuple(pts[0]))
     c1 = len(verts)
-    verts.append(tuple(pts[-1]))
+    verts.append(tuple(pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.008))
     for i in range(segments):
         j = (i + 1) % segments
         faces.append((rings[0] + j, rings[0] + i, c0))
         faces.append((rings[-1] + i, rings[-1] + j, c1))
-    return new_mesh_obj(name, verts, faces)
+
+    ob = new_mesh_obj(name, verts, faces)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    return ob
 
 
-def build_ellipsoid(name, centre, radii, segments=28, rings=18, squash_front=None):
+def build_front_leg_and_paw(name, side_sign):
+    """Chubby, tucked front paws together in front under the plush chest,
+    flat-planted at z=0 with 4 soft sculpted toes (3 clear toe clefts)."""
+    cx = side_sign * 0.074
+    stations = [
+        # (z,     y_c,   rx,    ry_back, ry_front, toe_amp)
+        (0.002,  0.152, 0.060, 0.054,   0.068,    0.65),
+        (0.012,  0.152, 0.065, 0.058,   0.074,    1.00),
+        (0.028,  0.150, 0.064, 0.058,   0.071,    0.92),
+        (0.046,  0.144, 0.060, 0.056,   0.062,    0.48),
+        (0.068,  0.134, 0.058, 0.056,   0.054,    0.10),
+        (0.100,  0.122, 0.060, 0.058,   0.050,    0.00),
+        (0.140,  0.108, 0.066, 0.062,   0.048,    0.00),
+        (0.180,  0.096, 0.062, 0.060,   0.044,    0.00),
+    ]
+    segs = 48
+    verts = []
+    faces = []
+    rings = []
+    for (z, yc, rx, ryb, ryf, toe_amp) in stations:
+        start = len(verts)
+        for k in range(segs):
+            a = 2.0 * math.pi * k / segs
+            c, s = math.cos(a), math.sin(a)
+            ux = math.copysign(abs(c) ** 0.84, c)
+            uy = math.copysign(abs(s) ** 0.90, s)
+            ry = ryf if s >= 0 else ryb
+            dx = ux * rx
+            dy = uy * ry
+            dz = 0.0
+            if toe_amp > 0.0 and s > 0.10:
+                front_w = ((s - 0.10) / 0.90) ** 1.25
+                wave = -math.cos(2.0 * math.pi * ux / 0.48)
+                envelope = max(0.0, 1.0 - (abs(ux) / 0.94) ** 4)
+                lobe = wave * envelope * front_w * toe_amp
+                dy += 0.0068 * lobe
+                dz += 0.0030 * lobe * (1.0 if z > 0.015 else 0.2)
+            verts.append((cx + dx, yc + dy, max(0.001, z + dz)))
+        rings.append(start)
+
+    for r in range(len(rings) - 1):
+        a, b = rings[r], rings[r + 1]
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((a + i, a + j, b + j, b + i))
+    b_cap = len(verts)
+    verts.append((cx, stations[0][1], 0.001))
+    t_cap = len(verts)
+    verts.append((cx, stations[-1][1], stations[-1][0] + 0.008))
+    for i in range(segs):
+        j = (i + 1) % segs
+        faces.append((rings[0] + j, rings[0] + i, b_cap))
+        faces.append((rings[-1] + i, rings[-1] + j, t_cap))
+
+    ob = new_mesh_obj(name, verts, faces)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    return ob
+
+
+def build_hind_foot(name, side_sign):
+    """Low, tucked hind foot seamlessly emerging from under the haunch fur."""
+    cx = side_sign * 0.172
+    yc_base = 0.018
+    yaw = math.radians(-18.0 * side_sign)
+    cy_yaw, sy_yaw = math.cos(yaw), math.sin(yaw)
+    stations = [
+        # (z,     rx,    ry_back, ry_front, toe_amp)
+        (0.002,  0.044, 0.080,   0.068,    0.55),
+        (0.012,  0.048, 0.085,   0.074,    0.90),
+        (0.025,  0.047, 0.088,   0.068,    0.55),
+        (0.040,  0.046, 0.092,   0.054,    0.10),
+        (0.058,  0.048, 0.095,   0.040,    0.00),
+    ]
+    segs = 32
+    verts = []
+    faces = []
+    rings = []
+    for (z, rx, ryb, ryf, toe_amp) in stations:
+        start = len(verts)
+        for k in range(segs):
+            a = 2.0 * math.pi * k / segs
+            c, s = math.cos(a), math.sin(a)
+            ux = math.copysign(abs(c) ** 0.86, c)
+            uy = math.copysign(abs(s) ** 0.92, s)
+            ry = ryf if s >= 0 else ryb
+            lx = ux * rx
+            ly = uy * ry
+            dz = 0.0
+            if toe_amp > 0.0 and s > 0.15:
+                front_w = ((s - 0.15) / 0.85) ** 1.2
+                wave = math.cos(2.0 * math.pi * ux / 0.58)
+                envelope = max(0.0, 1.0 - (abs(ux) / 0.92) ** 4)
+                lobe = wave * envelope * front_w * toe_amp
+                ly += 0.0048 * lobe
+                dz += 0.0022 * lobe * (1.0 if z > 0.012 else 0.2)
+            # Tuck back end inward toward hip center so it merges smoothly into the haunch
+            tuck_x = -side_sign * 0.025 * max(0.0, -s)
+            wx = cx + tuck_x + lx * cy_yaw - ly * sy_yaw
+            wy = yc_base + lx * sy_yaw + ly * cy_yaw
+            verts.append((wx, wy, max(0.001, z + dz)))
+        rings.append(start)
+
+    for r in range(len(rings) - 1):
+        a, b = rings[r], rings[r + 1]
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((a + i, a + j, b + j, b + i))
+    b_cap = len(verts)
+    verts.append((cx, yc_base, 0.001))
+    t_cap = len(verts)
+    verts.append((cx - side_sign * 0.035, yc_base - 0.025, stations[-1][0] + 0.010))
+    for i in range(segs):
+        j = (i + 1) % segs
+        faces.append((rings[0] + j, rings[0] + i, b_cap))
+        faces.append((rings[-1] + i, rings[-1] + j, t_cap))
+
+    ob = new_mesh_obj(name, verts, faces)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    return ob
+
+
+def build_ellipsoid(name, centre, radii, segments=28, rings=18):
     cx, cy, cz = centre
     rx, ry, rz = radii
     verts = []
@@ -202,10 +346,7 @@ def build_ellipsoid(name, centre, radii, segments=28, rings=18, squash_front=Non
             x = math.sin(phi) * math.cos(theta)
             y = math.sin(phi) * math.sin(theta)
             z = math.cos(phi)
-            yy = y * ry
-            if squash_front is not None and y > 0:
-                yy *= squash_front
-            verts.append((cx + x * rx, cy + yy, cz + z * rz))
+            verts.append((cx + x * rx, cy + y * ry, cz + z * rz))
     top = len(verts)
     verts.append((cx, cy, cz + rz))
     bottom = len(verts)
@@ -235,12 +376,15 @@ def import_v2():
     bpy.ops.import_scene.gltf(filepath=SRC_GLB)
     objs = {ob.name: ob for ob in bpy.data.objects}
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    if arm.animation_data:
+        arm.animation_data.action = None
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
     return objs, arm
 
 
 def delete_body_remnants(objs):
-    """Keep the armature and the eyes only; the v2 nose/mouth/highlights are
-    replaced by the Stage 2 dark nose leather and inner-mouth meshes."""
     keep = {"BunnyArmature", "Eye_L", "Eye_R"}
     removed = []
     for ob in list(bpy.data.objects):
@@ -253,66 +397,63 @@ def delete_body_remnants(objs):
 
 
 def shape_face(body):
-    """Push the two-lobed muzzle pad, cheek mounds, chin and brow out of the loft.
-
-    Separate ellipsoids unioned into the head leave a visible crease at every
-    intersection (and the AO bake turns those creases into hard lines). A
-    smooth displacement of the head surface itself has no union seam, so the
-    same volume reads as one soft mass. The displacement is applied *before*
-    the voxel remesh, which then keeps only the broad shape.
-
-    2026-11-29 round 4: the nose/mouth are unfrozen. The single soft pad is
-    replaced by two lobes with a central groove, the cheeks get a lateral
-    flare (the lower face now measures ~5 % wider than the eye line), and a
-    shallow pad/cheek crease is cut between them. The runtime Fur_Coat shader
-    adds the crisp AO boundary and the Y philtrum; this pass only has to
-    survive the 5.2k-triangle remesh.
+    """Reference-B Holland Lop face sculpt:
+      - Big, low, plush cheek cushions & whisker-pad puffs centered at z ~ 0.352
+        overhanging the chest collar (z ~ 0.292) with a soft W-shaped jawline
+      - Blunt, rounded forehead-to-nose profile
+      - Forked Y nose & philtrum cleft
+      - Eye sockets at (+-0.106, z=0.452) beneath an oblique furry brow fold
     """
-    import math as _m
-
     def bell(dx, dz, rx, rz, power=2.0):
         u = (dx / rx) ** 2 + (dz / rz) ** 2
-        return _m.exp(-(u ** (power * 0.5)))
+        return math.exp(-(u ** (power * 0.5)))
 
     for v in body.data.vertices:
         x, y, z = v.co
-        # only the front half of the head, faded so the back cannot move
-        front = min(1.0, max(0.0, (y - 0.08) / 0.10))
+        front = min(1.0, max(0.0, (y - 0.03) / 0.11))
         if front <= 0.0:
             continue
         bump = 0.0
         lateral = 0.0
-        # cheek mounds: the fullest, widest part of the lower face. The lateral
-        # term rounds the front of the cheek without out-running the loft's
-        # own widened silhouette (4-6 % wider than the eye line).
+
+        # 1. Plush upright chest bib fullness (z ~ 0.16..0.27)
+        bump += 0.015 * bell(x, z - 0.205, 0.125, 0.075, 2.2)
+
+        # 2. Soft W-shaped jawline / under-cheek collar tuck (z ~ 0.294)
+        jaw_z = 0.294 - 0.006 * math.cos(min(1.0, abs(x) / 0.088) * math.pi)
+        bump -= 0.0090 * bell(x, z - jaw_z, 0.150, 0.022, 2.0)
+
+        # 3. Low, wide, pillowy cheek cushions (peak z ~ 0.352, x ~ +-0.102)
         for sx in (-1.0, 1.0):
-            c = bell(x - sx * 0.100, z - 0.298, 0.085, 0.050, 3.0)
-            bump += 0.030 * c
-            lateral += 0.0065 * c
-        # two muzzle lobes either side of the philtrum: a fur pad, not a snout.
-        # Kept shallow (10.5 mm) and wide so the remesh cannot turn the outline
-        # into a plate; the Y is carried by shading.
+            c = bell(x - sx * 0.102, z - 0.352, 0.080, 0.062, 2.2)
+            bump += 0.015 * c
+            lateral += 0.009 * c
+
+        # 4. Two plush whisker-pad puffs (x ~ +-0.037, z ~ 0.350)
         for sx in (-1.0, 1.0):
-            bump += 0.0105 * bell(x - sx * 0.030, z - 0.293, 0.038, 0.034, 2.5)
-        # central philtrum groove (broad enough to survive the voxel remesh)
-        bump -= 0.0020 * bell(x, z - 0.296, 0.010, 0.030, 2.0)
-        # pad/cheek crease: a shallow, wide valley at the boundary
+            bump += 0.016 * bell(x - sx * 0.037, z - 0.350, 0.045, 0.040, 2.2)
+
+        # 5. Blunt rounded Holland-Lop forehead & nose bridge (z ~ 0.445)
+        bump += 0.018 * bell(x, z - 0.445, 0.085, 0.088, 2.0)
+
+        # 6. Forked Y philtrum + diagonal V-nostril valleys
+        bump -= 0.0052 * bell(x, z - 0.340, 0.009, 0.024, 2.0)
+        ax = abs(x)
+        arm_z = 0.358 + 0.50 * min(ax, 0.038)
+        bump -= 0.0040 * bell(ax - 0.017, z - arm_z, 0.021, 0.0085, 2.0)
+
+        # 7. Eye-socket seat on the 3/4 temple (+-0.106, z = 0.452) + oblique brow fold above
         for sx in (-1.0, 1.0):
-            bump -= 0.0018 * bell(x - sx * 0.060, z - 0.292, 0.018, 0.030, 2.0)
-        # lower-lip / chin shelf
-        bump += 0.008 * bell(x, z - 0.258, 0.045, 0.026, 3.0)
-        bump += 0.004 * bell(x, z - 0.246, 0.030, 0.018, 2.0)
-        # brow: a shallow 3 mm shelf, not a horn
-        for sx in (-1.0, 1.0):
-            bump += 0.003 * bell(x - sx * 0.118, z - 0.458, 0.060, 0.022, 2.0)
+            bump -= 0.0075 * bell(x - sx * 0.106, z - 0.452, 0.028, 0.025, 2.0)
+            brow_z = 0.486 - 0.30 * ((sx * x - 0.075) / 0.045) * 0.018
+            bump += 0.0075 * bell(x - sx * 0.102, z - brow_z, 0.046, 0.018, 2.0)
+
         v.co.y = y + bump * front
-        v.co.x = x + _m.copysign(1.0, x) * lateral * front
+        v.co.x = x + math.copysign(1.0, x) * lateral * front
 
 
 def build_sculpt():
     body = build_loft("Body", BODY_RINGS, segments=72)
-    # One subdivision level gives the Gaussian face displacement enough
-    # vertices to be smooth; the remesh/retopo replaces the topology anyway.
     bpy.context.view_layer.objects.active = body
     body.select_set(True)
     sub = body.modifiers.new("FaceSub", "SUBSURF")
@@ -321,22 +462,14 @@ def build_sculpt():
     shape_face(body)
     parts = [body]
 
-    # Ears, hugging the head then flaring into the drape.
-    for side, sx in (("L", -1), ("R", 1)):
-        path = [(sx * x, y, z, w, t) for (x, y, z, w, t) in EAR_PATH]
-        parts.append(build_ear(f"Ear_{side}", path))
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        parts.append(build_front_leg_and_paw(f"Paw_{side}", sx))
 
-    # Front paws, side by side under the chest, nearly touching.
-    for side, sx in (("L", -1), ("R", 1)):
-        parts.append(build_ellipsoid(f"Paw_{side}", (sx * 0.080, 0.152, 0.044), (0.079, 0.104, 0.058)))
-    # Hind feet, tucked out at the sides.
-    for side, sx in (("L", -1), ("R", 1)):
-        parts.append(build_ellipsoid(f"Foot_{side}", (sx * 0.148, 0.005, 0.040), (0.072, 0.098, 0.050)))
-    # Tail nub.
-    parts.append(build_ellipsoid("Tail", (0.0, -0.200, 0.190), (0.050, 0.050, 0.045)))
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        parts.append(build_hind_foot(f"Foot_{side}", sx))
 
-    # The glTF import leaves everything selected; join() would swallow the eyes,
-    # the catchlights and the armature, so clear the selection first.
+    parts.append(build_ellipsoid("Tail", (0.0, -0.210, 0.160), (0.048, 0.050, 0.045)))
+
     bpy.ops.object.select_all(action="DESELECT")
     for ob in parts:
         ob.select_set(True)
@@ -344,10 +477,67 @@ def build_sculpt():
     bpy.ops.object.join()
     body = bpy.context.view_layer.objects.active
     body.name = "BunnyBody"
-    return body
+
+    # Build clean quad-lofted ear drapes separately so they sit gap-free against
+    # the head/cheeks without VoxelRemesh ever welding ear paddles to the torso!
+    ears = []
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        path = [(sx * x, y, z, w, t, tw) for (x, y, z, w, t, tw) in EAR_PATH]
+        ear = build_ear(f"EarMesh_{side}", path, sx, segments=26)
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = ear
+        ear.select_set(True)
+        tri = ear.modifiers.new("TriEar", "TRIANGULATE")
+        tri.min_vertices = 4
+        bpy.ops.object.modifier_apply(modifier=tri.name)
+        sm_e = ear.modifiers.new("SmoothEar", "SMOOTH")
+        sm_e.factor = 0.22
+        sm_e.iterations = 2
+        bpy.ops.object.modifier_apply(modifier=sm_e.name)
+        bpy.ops.object.shade_smooth()
+        ears.append(ear)
+        log(f"ear mesh {ear.name}: {len(ear.data.polygons)} tris")
+
+    return body, ears
 
 
-def remesh_and_retopo(body, voxel=0.0050, smooth_iters=3, target_tris=TARGET_TRIS):
+def force_exact_tri_count(body, target_tris):
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.faces.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+
+    guard = 0
+    while len(bm.faces) < target_tris and guard < 200:
+        guard += 1
+        if target_tris - len(bm.faces) == 1:
+            break
+        longest = max(bm.edges, key=lambda e: e.calc_length())
+        bmesh.ops.subdivide_edges(bm, edges=[longest], cuts=1)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+
+    guard = 0
+    while len(bm.faces) > target_tris and guard < 200:
+        guard += 1
+        candidates = sorted(bm.edges, key=lambda e: e.calc_length())
+        collapsed = False
+        for edge in candidates:
+            if len(edge.link_faces) == 2:
+                bmesh.ops.collapse(bm, edges=[edge])
+                bmesh.ops.triangulate(bm, faces=bm.faces[:])
+                collapsed = True
+                break
+        if not collapsed:
+            break
+
+    bm.normal_update()
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+
+
+def remesh_and_retopo(body, voxel=0.0042, smooth_iters=2, target_tris=TARGET_TRIS):
     bpy.context.view_layer.objects.active = body
     body.select_set(True)
 
@@ -355,17 +545,15 @@ def remesh_and_retopo(body, voxel=0.0050, smooth_iters=3, target_tris=TARGET_TRI
     mod.mode = "VOXEL"
     mod.voxel_size = voxel
     mod.use_smooth_shade = True
-    mod.use_remove_disconnected = False
+    mod.use_remove_disconnected = True
     bpy.ops.object.modifier_apply(modifier=mod.name)
     log(f"voxel remesh -> {len(body.data.polygons)} faces")
 
     sm = body.modifiers.new("Smooth", "SMOOTH")
-    sm.factor = 0.45
+    sm.factor = 0.36
     sm.iterations = smooth_iters
     bpy.ops.object.modifier_apply(modifier=sm.name)
 
-    # Triangulate first so the decimate ratio maps 1:1 to the exported triangle
-    # count instead of to quad faces.
     tri = body.modifiers.new("Tri", "TRIANGULATE")
     tri.min_vertices = 4
     bpy.ops.object.modifier_apply(modifier=tri.name)
@@ -375,13 +563,14 @@ def remesh_and_retopo(body, voxel=0.0050, smooth_iters=3, target_tris=TARGET_TRI
     dec.decimate_type = "COLLAPSE"
     dec.ratio = min(1.0, target_tris / max(1, tris_before))
     bpy.ops.object.modifier_apply(modifier=dec.name)
-    tris = len(body.data.polygons)
-    log(f"decimated {tris_before} -> {tris} tris (target {target_tris})")
+    tris_mid = len(body.data.polygons)
 
-    # a final light smoothing pass keeps the decimation facets from reading as
-    # planes in the fur normal bake
+    force_exact_tri_count(body, target_tris)
+    tris = len(body.data.polygons)
+    log(f"decimated {tris_before} -> {tris_mid} -> exact {tris} tris (target {target_tris})")
+
     sm2 = body.modifiers.new("Smooth2", "SMOOTH")
-    sm2.factor = 0.35
+    sm2.factor = 0.24
     sm2.iterations = 2
     bpy.ops.object.modifier_apply(modifier=sm2.name)
 
@@ -390,13 +579,15 @@ def remesh_and_retopo(body, voxel=0.0050, smooth_iters=3, target_tris=TARGET_TRI
 
 
 def ground_and_normalise(body):
-    """Floor at z = 0 and total height exactly HEIGHT (feet planted, crown at HEIGHT)."""
     mesh = body.data
     zs = [v.co.z for v in mesh.vertices]
     lo, hi = min(zs), max(zs)
     scale = HEIGHT / (hi - lo)
     for v in mesh.vertices:
-        v.co.z = (v.co.z - lo) * scale
+        z_new = (v.co.z - lo) * scale
+        if z_new < 0.005:
+            z_new *= 0.25
+        v.co.z = z_new
         v.co.x *= scale
         v.co.y *= scale
     mesh.update()
@@ -406,19 +597,19 @@ def ground_and_normalise(body):
 
 
 def measure_silhouette(body):
-    """Width profile of the new mesh, in the same units as the reference."""
     verts = [body.matrix_world @ v.co for v in body.data.vertices]
     hi = max(v.z for v in verts)
     rows = []
-    for pct in range(0, 101, 10):
+    log("new silhouette (z_pct, total_w, core_body_half_x):")
+    for pct in range(0, 101, 5):
         z = (pct / 100.0) * hi
-        band = [v for v in verts if abs(v.z - z) < 0.01]
+        band = [v for v in verts if abs(v.z - z) < 0.012]
+        core = [v for v in band if abs(v.x) < 0.188 and v.y > -0.05]
         if band:
-            widths = [v.x for v in band]
-            rows.append((pct, round(max(widths) - min(widths), 4), round(max(widths), 4)))
-    log("new silhouette (v%, width, half-width):")
-    for r in rows:
-        log(f"   {r[0]:3d}%  w={r[1]:.4f}  halfx={r[2]:.4f}")
+            w_tot = max(v.x for v in band) - min(v.x for v in band)
+            hx_core = max((abs(v.x) for v in core), default=0.0)
+            rows.append((pct, round(w_tot, 4), round(hx_core, 4)))
+            log(f"   {pct:3d}% (z={z:.3f})  total_w={w_tot:.4f}  core_half_x={hx_core:.4f}")
     return rows
 
 
@@ -427,29 +618,60 @@ def unwrap(body):
     for ob in bpy.context.selected_objects:
         ob.select_set(False)
     body.select_set(True)
+
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=0.010, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
-    log(f"UV layers: {[l.name for l in body.data.uv_layers]}")
 
-    # second UV set: the Stage 2 shell coordinate. One layer in Stage 1, so the
-    # base cage sits at x = 0 of the shell axis, y unused.
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.faces.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+
+    seed = min(bm.faces, key=lambda f: (f.calc_center_median() - Vector((0.0, 0.18, 0.41))).length)
+    front_faces = {seed}
+    queue = [seed]
+    while queue:
+        f = queue.pop()
+        for e in f.edges:
+            for nf in e.link_faces:
+                if nf in front_faces:
+                    continue
+                c = nf.calc_center_median()
+                n = nf.normal
+                if c.y > 0.055 and 0.14 < c.z < 0.615 and abs(c.x) < 0.176 and n.y > -0.15:
+                    front_faces.add(nf)
+                    queue.append(nf)
+
+    for f in bm.faces:
+        f.select = (f in front_faces)
+    for e in bm.edges:
+        in_count = sum(1 for lf in e.link_faces if lf in front_faces)
+        if in_count == 1:
+            e.seam = True
+    bm.to_mesh(body.data)
+    bm.free()
+
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.unwrap(method="CONFORMAL", margin=0.010)
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin=0.010)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    coverage = uv_coverage(body)
+    log(f"Hybrid front-disk + smart UV: front_faces={len(front_faces)} coverage={coverage['coverage']:.3f} face_ear={coverage['face_ear_share']:.3f} overlaps={coverage['overlap_cells']}")
+
     if len(body.data.uv_layers) == 1:
         body.data.uv_layers.new(name="UVMap.001")
     shell = body.data.uv_layers["UVMap.001"]
     for loop in body.data.loops:
         shell.data[loop.index].uv = (0.0, 0.0)
-    log(f"UV layers now: {[l.name for l in body.data.uv_layers]}")
-
-    # UV coverage: what fraction of the atlas do the face/ear islands use?
-    coverage = uv_coverage(body)
-    log(f"UV atlas coverage {coverage['coverage']:.3f}  face/ear share {coverage['face_ear_share']:.3f}")
+    log(f"UV layers: {[l.name for l in body.data.uv_layers]}")
     return coverage
 
 
 def uv_coverage(body):
-    """Rasterise the UV triangles: total coverage + how much the face/ears own."""
     uv = body.data.uv_layers["UVMap"]
     size = 256
     grid = [[False] * size for _ in range(size)]
@@ -461,8 +683,8 @@ def uv_coverage(body):
         if len(pts) < 3:
             continue
         centre = Vector((poly.center.x, poly.center.y, poly.center.z))
-        is_face = centre.z > 0.36 and centre.z < 0.52 and centre.y > 0.0
-        ear_zone = abs(centre.x) > 0.19 and centre.z < 0.62
+        is_face = centre.z > 0.30 and centre.z < 0.56 and centre.y > 0.0
+        ear_zone = abs(centre.x) > 0.175 and centre.z < 0.62
         target = face_grid if (is_face or ear_zone) else None
         minx = max(0, int(min(p[0] for p in pts) * size))
         maxx = min(size - 1, int(max(p[0] for p in pts) * size))
@@ -500,10 +722,18 @@ def _point_in_poly(px, py, pts):
     return inside
 
 
-def mesh_half_extents(ob):
+def center_and_measure_mesh(ob):
     xs = [v.co.x for v in ob.data.vertices]
     ys = [v.co.y for v in ob.data.vertices]
     zs = [v.co.z for v in ob.data.vertices]
+    cx = 0.5 * (max(xs) + min(xs))
+    cy = 0.5 * (max(ys) + min(ys))
+    cz = 0.5 * (max(zs) + min(zs))
+    for v in ob.data.vertices:
+        v.co.x -= cx
+        v.co.y -= cy
+        v.co.z -= cz
+    ob.data.update()
     return (
         max(0.5 * (max(xs) - min(xs)), 1e-6),
         max(0.5 * (max(ys) - min(ys)), 1e-6),
@@ -512,17 +742,11 @@ def mesh_half_extents(ob):
 
 
 def bone_parent_matrix(arm, bone_name):
-    """World matrix Blender uses for an object parented to the tail of a bone."""
     bone = arm.data.bones[bone_name]
     return arm.matrix_world @ bone.matrix_local @ Matrix.Translation((0.0, bone.length, 0.0))
 
 
 def attach_to_head(ob, arm, desired_world):
-    """Parent to the Head bone with an identity parent-inverse so both eyes get
-    the same convention. Setting matrix_world on the imported, bone-parented
-    objects kept their differing v2 parent-inverses, which exported the two eyes
-    at asymmetric positions (they were symmetric in Blender but not in the GLB).
-    """
     ob.parent = arm
     ob.parent_type = "BONE"
     ob.parent_bone = "Head"
@@ -530,64 +754,35 @@ def attach_to_head(ob, arm, desired_world):
     ob.matrix_basis = bone_parent_matrix(arm, "Head").inverted() @ desired_world
 
 
-def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.445, sink=0.0105,
-               eye_radii=(0.0097, 0.0390, 0.0225), hl_radii=(0.0042, 0.0042, 0.0042)):
-    """Drop the v2 eyeballs onto the new face: ray-cast the surface, sink them
-    so only a bead shows, and shape the vertical teardrop with node scale.
+def place_eyes(body, eye_obs, arm, eye_x=0.106, eye_z=0.452, sink=0.0082,
+               eye_radii=(0.0162, 0.0335, 0.0258)):
+    """Mirror-symmetric eye placement right on the outer 3/4 brow contour (+-0.106, z=0.452)."""
+    target_r = Vector((eye_x, 0.145, eye_z))
+    ray_out = Vector((0.35, 1.0, 0.0)).normalized()
+    origin_r = target_r + ray_out * 0.18
+    hit, loc_r, normal_r, _ = body.ray_cast(origin_r, -ray_out)
+    if not hit:
+        hit, loc_r, normal_r, _ = body.ray_cast(Vector((eye_x, 0.6, eye_z)), Vector((0.0, -1.0, 0.0)))
+    if not hit:
+        raise RuntimeError("eye ray missed the body")
 
-    The blink path scales node Y, so the rest scale here is just the eye's
-    visual aspect; no clip is touched.
-
-    2026-11-29 fix round: the eyes were 1.9 % of bunny width (reference ≈3 %),
-    so the rest scale is now 1.65x wide and 1.30x tall (critic M2). The first
-    attempt used a uniform 1.5x and produced a 31x55 bead: the height overshot
-    the reference's almond because the socket shadow merged with the eye. This
-    aspect (visible ≈1.4:1, taller than wide) matches the reference and lands
-    at about 3 % of bunny width.
-    """
     placed = {}
     for ob in eye_obs:
         sx = -1.0 if ob.name.endswith("_L") else 1.0
-        origin = Vector((sx * eye_x, 1.2, eye_z))
-        direction = Vector((0.0, -1.0, 0.0))
-        hit, loc, normal, _ = body.ray_cast(origin, direction)
-        if not hit:
-            raise RuntimeError(f"eye ray missed the body for {ob.name}")
-        centre = loc - normal * sink
-        r0 = mesh_half_extents(ob)
+        loc = Vector((sx * abs(loc_r.x), loc_r.y, loc_r.z))
+        nrm = Vector((sx * abs(normal_r.x), normal_r.y, normal_r.z)).normalized()
+        centre = loc - nrm * sink
+        r0 = center_and_measure_mesh(ob)
         scale = Vector((eye_radii[0] / r0[0], eye_radii[1] / r0[1], eye_radii[2] / r0[2]))
-        # A slight per-side Y tilt turns the vertical ellipse into an almond;
-        # the reference eyes are tilted, not symmetric ovals. Round 4 narrows
-        # and lengthens the bead (31 x 66 px projected) so the fur hood leaves
-        # a tall almond rather than a round dot.
-        tilt = Matrix.Rotation(math.radians(14.0 if sx > 0 else -14.0), 4, "Y")
-        attach_to_head(ob, arm, Matrix.Translation(centre) @ tilt @ Matrix.Diagonal(scale).to_4x4())
+        yaw = Matrix.Rotation(math.radians(-18.0 * sx), 4, "Z")
+        tilt = Matrix.Rotation(math.radians(10.0 * sx), 4, "Y")
+        attach_to_head(ob, arm, Matrix.Translation(centre) @ yaw @ tilt @ Matrix.Diagonal(scale).to_4x4())
         placed[ob.name] = centre
-        log(f"eye {ob.name}: surface y={loc.y:.4f} -> centre {tuple(round(v,4) for v in centre)} scale {tuple(round(v,3) for v in scale)}")
-
-    for hl in highlights:
-        # the imported highlight objects are named Sphere.00x, so decide the
-        # side from the object's current world X rather than its name
-        side = -1.0 if hl.matrix_world.translation.x < 0 else 1.0
-        eye_name = "Eye_L" if side < 0 else "Eye_R"
-        centre = placed.get(eye_name)
-        if centre is None:
-            continue
-        r0 = mesh_half_extents(hl)
-        scale = Vector((hl_radii[0] / r0[0], hl_radii[1] / r0[1], hl_radii[2] / r0[2]))
-        # a hair forward of the eye centre: the reference has no catchlight, so
-        # this stays a faint moisture glint rather than a specular dot
-        offset = Vector((0.0, 0.018, 0.004))
-        attach_to_head(hl, arm, Matrix.Translation(centre + offset) @ Matrix.Diagonal(scale).to_4x4())
-        log(f"highlight {hl.name}: -> {tuple(round(v,4) for v in (centre + offset))}")
+        log(f"eye {ob.name}: surface={tuple(round(v,4) for v in loc)} -> centre={tuple(round(v,4) for v in centre)} scale={tuple(round(v,3) for v in scale)}")
     return placed
 
 
 def round_eyes(eye_obs, levels=2):
-    """The v2 eyeballs are 80-triangle spheres, which read as faceted octagons
-    at the mandatory close-up. Subdivide them in place; they stay separate
-    objects named Eye_L / Eye_R with material Eye_Black, so the blink path is
-    untouched."""
     for ob in eye_obs:
         bpy.ops.object.select_all(action="DESELECT")
         bpy.context.view_layer.objects.active = ob
@@ -600,11 +795,6 @@ def round_eyes(eye_obs, levels=2):
 
 
 def lid_material():
-    """Under-fur lid hood: a matte, slightly darker fur colour.
-
-    Kept as its own GLB material (one draw per eye lid) so the runtime can give
-    it the feathered alpha edge without touching the coat's opaque material.
-    """
     mat = bpy.data.materials.new("Lid_Fur")
     mat.use_nodes = True
     mat.use_backface_culling = True
@@ -614,42 +804,31 @@ def lid_material():
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
         out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None) or nt.nodes.new("ShaderNodeOutputMaterial")
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    # Warm muted tan close to the lit coat: the hood has to read as face fur
-    # crossing the bead, not a dark ring around it.
-    bsdf.inputs["Base Color"].default_value = (0.300, 0.150, 0.075, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.95
+    bsdf.inputs["Base Color"].default_value = (0.245, 0.096, 0.036, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.96
     bsdf.inputs["Metallic"].default_value = 0.0
     for key in ("Specular IOR Level", "Specular"):
         if key in bsdf.inputs:
-            bsdf.inputs[key].default_value = 0.04
+            bsdf.inputs[key].default_value = 0.02
     return mat
 
 
-def build_eye_lid(name, rx, ry, rz, material, segments=44, radial=8, r_out=1.16):
-    """A fur hood over the upper eye plus a thin rim around the rest.
-
-    Built in the eyeball's own *geometry* space (rx/ry/rz are the eye mesh's
-    max half extents, so the lid shares the eye node's non-uniform scale). The
-    hood's inner edge reaches almost to the top centre and fades out over ~0.6
-    of the eye radius (the ~14 px soft top gradient); the rim band is only 0.24
-    radius deep, giving the ~4 px feather around the lower edge. Vertices with
-    r > 1 dive back into the face so the hood has no floating outer border.
-    """
+def build_eye_lid(name, rx, ry, rz, side_sign, material, segments=44, radial=8, r_out=1.22):
+    """Upper-brow fur hood sitting cleanly proud (+0.055 * ry) of the subdivided
+    eyeball so there is zero z-fighting at any angle."""
     verts = []
     faces = []
     for i in range(segments):
         a = 2.0 * math.pi * i / segments
-        up = max(0.0, math.sin(a))
-        r_in = max(0.02, 0.76 - 0.74 * (up ** 1.35))
+        medial_up = max(0.0, 0.88 * math.sin(a) - 0.35 * side_sign * math.cos(a))
+        r_in = max(0.58, 0.94 - 0.34 * (medial_up ** 1.6))
         for j in range(radial + 1):
             t = j / radial
             r = r_in + (r_out - r_in) * t
             if r <= 1.0:
-                # +Y is the face: the hood sits proud of the eyeball
-                depth = math.sqrt(max(0.0, 1.0 - r * r)) + 0.040
+                depth = math.sqrt(max(0.0, 1.0 - r * r)) + 0.095
             else:
-                # dive back into the head: no floating outer border
-                depth = 0.040 - 2.60 * (r - 1.0)
+                depth = 0.095 - 2.55 * (r - 1.0)
             verts.append((r * math.cos(a) * rx, depth * ry, r * math.sin(a) * rz))
     strand = radial + 1
     for i in range(segments):
@@ -659,7 +838,6 @@ def build_eye_lid(name, rx, ry, rz, material, segments=44, radial=8, r_out=1.16)
             a1 = a0 + 1
             b0 = i2 * strand + j
             b1 = b0 + 1
-            # angular then radial: the sheet's normal points +Y (out of the face)
             faces.append((a0, b0, b1, a1))
     ob = new_mesh_obj(name, verts, faces)
     ob.data.materials.append(material)
@@ -668,21 +846,15 @@ def build_eye_lid(name, rx, ry, rz, material, segments=44, radial=8, r_out=1.16)
 
 
 def build_eye_lids(eyes, arm):
-    """Two fur-overhang hoods, sharing each eye's node transform exactly.
-
-    The eye node scale is rest-space geometry scaling (the blink clips key it),
-    so the lid must copy the *node transform*, not read the posed world matrix:
-    the imported armature can already be posed, which would bake a head offset
-    into the lid and detach it from the bead.
-    """
     material = lid_material()
     out = []
     for eye in eyes:
         side = eye.name.rsplit("_", 1)[-1]
+        sx = -1.0 if side == "L" else 1.0
         rx = max(abs(v.co.x) for v in eye.data.vertices)
         ry = max(abs(v.co.y) for v in eye.data.vertices)
         rz = max(abs(v.co.z) for v in eye.data.vertices)
-        lid = build_eye_lid(f"Eye_Lid_{side}", rx, ry, rz, material)
+        lid = build_eye_lid(f"Eye_Lid_{side}", rx, ry, rz, sx, material)
         lid.parent = arm
         lid.parent_type = "BONE"
         lid.parent_bone = "Head"
@@ -699,7 +871,7 @@ def build_eye_lids(eyes, arm):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--step", default="all")
-    args = ap.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+    ap.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
 
     clear_scene()
     objs, arm = import_v2()
@@ -708,14 +880,25 @@ def main():
     for act in bpy.data.actions:
         log(f"action {act.name}")
 
-    body = build_sculpt()
-    body = remesh_and_retopo(body)
+    body, ear_meshes = build_sculpt()
+    ear_tris = sum(len(e.data.polygons) for e in ear_meshes)
+    body = remesh_and_retopo(body, target_tris=TARGET_TRIS - ear_tris)
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    for e in ear_meshes:
+        e.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    body = bpy.context.view_layer.objects.active
+    body.name = "BunnyBody"
+    bpy.ops.object.shade_smooth()
+    log(f"joined BunnyBody + ears -> exact {len(body.data.polygons)} tris")
     body = ground_and_normalise(body)
     measure_silhouette(body)
 
     eyes = [objs[n] for n in ("Eye_L", "Eye_R") if n in objs]
     round_eyes(eyes)
-    place_eyes(body, eyes, [], arm)
+    place_eyes(body, eyes, arm)
     build_eye_lids(eyes, arm)
     unwrap(body)
 

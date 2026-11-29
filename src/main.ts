@@ -357,7 +357,9 @@ class Game {
           try {
             const bunny = new BunnyRig(gltf.scene, gltf.animations);
             this.bunny = bunny;
-            bunny.group.position.y = CUSHION_TOP - bunny.bounds.min.y * 0.887;
+            // Seat the flat-planted paw soles 11 mm into the curved cushion top so
+            // the outer paws and hind feet sit flush on the cushion without floating.
+            bunny.group.position.y = CUSHION_TOP - 0.011 - Math.max(0, bunny.bounds.min.y) * 0.887;
             this.scene.add(bunny.group);
 
             this.bowMesh = createBow();

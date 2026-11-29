@@ -60,8 +60,8 @@ export function createHat(): THREE.Mesh {
   const mesh = makeMesh(parts, accessoryMaterial, 'hat');
   mesh.castShadow = false;
   mesh.receiveShadow = true;
-  mesh.position.set(0.048, 0.183, -0.004);
-  mesh.rotation.set(-0.28, 0.08, 0.15);
+  mesh.position.set(0.052, 0.204, 0.012);
+  mesh.rotation.set(-0.18, 0.08, 0.14);
   return mesh;
 }
 

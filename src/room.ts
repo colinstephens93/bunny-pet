@@ -177,7 +177,24 @@ export function createRoom(): RoomRefs {
       cushionGeo,
       (x, _y, z) => {
         const cell = Math.floor((x + 10) * 8.5) + Math.floor((z + 10) * 8.5);
-        return new THREE.Color(cell % 2 === 0 ? 0xefccd5 : 0xf9e9e7);
+        const col = new THREE.Color(cell % 2 === 0 ? 0xefccd5 : 0xf9e9e7);
+        if (_y > 0.02) {
+          const wx = x * 0.57;
+          const wz = z * 0.47;
+          const poleR = Math.hypot(wx, wz);
+          // Smooth out the SphereGeometry pole pinwheel directly under the bunny footprint
+          if (poleR < 0.24) {
+            const tSmooth = 1 - Math.min(1, Math.max(0, (poleR - 0.10) / 0.14));
+            col.lerp(new THREE.Color(0xf4dce0), tSmooth);
+          }
+          const bodyAo = Math.exp(-((wx / 0.21) ** 2 + ((wz - 0.01) / 0.20) ** 2));
+          const pawL = Math.exp(-(((wx + 0.066) / 0.068) ** 2 + ((wz - 0.135) / 0.075) ** 2));
+          const pawR = Math.exp(-(((wx - 0.066) / 0.068) ** 2 + ((wz - 0.135) / 0.075) ** 2));
+          const cleftAo = Math.exp(-((wx / 0.048) ** 2 + ((wz - 0.095) / 0.085) ** 2));
+          const shade = Math.min(0.32, 0.20 * bodyAo + 0.14 * (pawL + pawR) + 0.16 * cleftAo);
+          col.setRGB(col.r * (1 - shade * 0.72), col.g * (1 - shade * 0.95), col.b * (1 - shade * 1.05));
+        }
+        return col;
       },
       transform(0, 0.072, 0, 0, 0, 0, 0.57, 0.108, 0.47),
     ),

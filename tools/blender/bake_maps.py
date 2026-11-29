@@ -1,17 +1,8 @@
-"""Bake the Stage 1 fur maps for the rebuilt bunny.
+"""Bake the hero fur maps using pure 3D Line Integral Convolution (3D LIC).
 
-Produces, from the sculpted mesh's UVs:
-  bunny_albedo.png   1024  deep ginger coat, measured colour statistics
-  bunny_normal.png   1024  strand-scale relief following the comb direction
-  bunny_rough.png     512  coat roughness 0.55-0.72
-  bunny_ao.png        512  Cycles ambient-occlusion bake
-  bunny_fur_mask.png 1024  RGBA: A = strand coverage, RGB = root->tip tint
-                          (consumed by the Stage 2 shell pass, not by Stage 1)
-
-Method: rasterise UV space once (position + normal + tangent + flow), then
-paint every term in 3D space so the coat is continuous across UV seams. Nothing
-here is a random blob: the strand pattern is anisotropic, aligned to a comb
-field, and the colour statistics are the measured ones from the reference.
+Computing combed strands directly in 3D space (advecting 3D value noise along
+the smooth 3D comb vector field C(P)) makes the coat 100% continuous across
+BOTH triangle edges AND UV island seams—eliminating triangle-Jacobian phase jumps!
 
 Run:
   blender --background --factory-startup tools/blender/work/stage1_body.blend \
@@ -23,7 +14,6 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(REPO, "tools", "blender", "work", "tex")
@@ -32,14 +22,18 @@ os.makedirs(OUT, exist_ok=True)
 RES_ALBEDO = 1024
 RES_NORMAL = 1024
 RES_ROUGH = 512
-RES_AO = 512
 RES_MASK = 1024
 
-# measured from verification/reference/reference-measurements.json
-COLOUR_MEDIAN = (0x95, 0x5D, 0x32)
-COLOUR_DARK = (0x84, 0x4D, 0x26)
-COLOUR_LIT = (0xA6, 0x6E, 0x44)
-COLOUR_UNDER_EAR = (0x83, 0x4C, 0x26)
+# Calibrated directly against Reference B (GameRush lop bunny):
+# Warm, velvety russet-ginger orange-brown coat (rich warmth without neon blotches),
+# distinctly lighter warm cream-apricot chest/belly & paws, and soft inner-ear blush.
+COLOUR_MEDIAN = (0xA6, 0x5B, 0x27)      # warm ginger-sienna core
+COLOUR_DARK = (0x7E, 0x3F, 0x18)        # toasted sienna fur root
+COLOUR_LIT = (0xBF, 0x73, 0x39)         # golden-ginger combed tip
+COLOUR_CHEST = (0xDC, 0xA8, 0x78)       # lighter warm cream-apricot chest & belly
+COLOUR_PAW = (0xE3, 0xB4, 0x86)         # warm buff-cream front paws & toes
+COLOUR_BLUSH = (0xDC, 0x82, 0x6C)       # soft rosy-peach inner-ear blush
+COLOUR_UNDER_EAR = (0x7B, 0x3F, 0x1A)   # warm umber ear-fold shadow
 
 
 def log(msg):
@@ -56,63 +50,131 @@ def linear_to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055)
 
 
-def hash2(x, y, seed=0.0):
-    """Deterministic value hash on a 2D grid, in [0, 1)."""
-    v = np.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123
+def hash3(ix, iy, iz, seed=0.0):
+    v = np.sin(ix * 127.1 + iy * 311.7 + iz * 191.9 + seed * 74.7) * 43758.5453123
     return v - np.floor(v)
 
 
-def value_noise(x, y, seed=0.0):
-    """Smooth bilinear value noise."""
-    xi, yi = np.floor(x), np.floor(y)
-    xf, yf = x - xi, y - yi
-    u = xf * xf * (3 - 2 * xf)
-    v = yf * yf * (3 - 2 * yf)
-    a = hash2(xi, yi, seed)
-    b = hash2(xi + 1, yi, seed)
-    c = hash2(xi, yi + 1, seed)
-    d = hash2(xi + 1, yi + 1, seed)
-    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+def value_noise_3d(x, y, z, seed=0.0):
+    """Smooth trilinear 3D value noise: 100% C^1 continuous across triangles & UV seams."""
+    ix = np.floor(x)
+    iy = np.floor(y)
+    iz = np.floor(z)
+    fx = x - ix
+    fy = y - iy
+    fz = z - iz
+    ux = fx * fx * (3.0 - 2.0 * fx)
+    uy = fy * fy * (3.0 - 2.0 * fy)
+    uz = fz * fz * (3.0 - 2.0 * fz)
+
+    c000 = hash3(ix, iy, iz, seed)
+    c100 = hash3(ix + 1.0, iy, iz, seed)
+    c010 = hash3(ix, iy + 1.0, iz, seed)
+    c110 = hash3(ix + 1.0, iy + 1.0, iz, seed)
+    c001 = hash3(ix, iy, iz + 1.0, seed)
+    c101 = hash3(ix + 1.0, iy, iz + 1.0, seed)
+    c011 = hash3(ix, iy + 1.0, iz + 1.0, seed)
+    c111 = hash3(ix + 1.0, iy + 1.0, iz + 1.0, seed)
+
+    x00 = c000 + ux * (c100 - c000)
+    x10 = c010 + ux * (c110 - c010)
+    x01 = c001 + ux * (c101 - c001)
+    x11 = c011 + ux * (c111 - c011)
+
+    y0 = x00 + uy * (x10 - x00)
+    y1 = x01 + uy * (x11 - x01)
+    return y0 + uz * (y1 - y0)
+
+
+def lic_3d(pos, comb, cross_scale, step_along, taps=3, seed=0.0):
+    """3D Line Integral Convolution: averages 3D noise along `comb` over (-taps..+taps)
+    to create silky, seam-free, triangle-free combed fur strands in 3D space."""
+    acc = np.zeros(pos.shape[:2], dtype=np.float64)
+    w_tot = 0.0
+    inv_s = 1.0 / cross_scale
+    px, py, pz = pos[..., 0], pos[..., 1], pos[..., 2]
+    cx, cy, cz = comb[..., 0], comb[..., 1], comb[..., 2]
+    for k in range(-taps, taps + 1):
+        w = 1.0 - 0.12 * abs(k)
+        s = k * step_along
+        val = value_noise_3d(
+            (px + s * cx) * inv_s,
+            (py + s * cy) * inv_s,
+            (pz + s * cz) * inv_s,
+            seed,
+        )
+        acc += w * val
+        w_tot += w
+    return acc / w_tot
 
 
 def smoothstep_np(edge0, edge1, x):
-    """Scalar or array smoothstep; edge0 > edge1 inverts the ramp."""
     t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
 
-# ---------------------------------------------------------------------------
-# comb field: which way the groom lies, in 3D
-# ---------------------------------------------------------------------------
-def comb_direction(px, py, pz):
-    """Blend a few groom directions by position (down-and-out on the ears,
-    down-and-forward on the cheeks, radiating from the crown, down the flanks)."""
-    x, y, z = px, py, pz
-    ax = abs(x)
-    # crown: radiating away from the top centre
-    crown_w = np.clip((z - 0.47) / 0.13, 0.0, 1.0)
-    crown = np.stack([x * 1.6, (y - 0.04) * 1.2, np.full_like(z, 0.35)], axis=-1)
-    # ears: down and slightly out
-    ear_w = np.clip((ax - 0.14) / 0.08, 0.0, 1.0) * np.clip((0.60 - z) / 0.10, 0.0, 1.0)
-    ear = np.stack([np.sign(x) * 0.30, np.full_like(z, 0.06), -np.ones_like(z)], axis=-1)
-    # cheeks / muzzle: down and forward, splaying out from the nose
-    cheek_w = np.clip((y - 0.10) / 0.10, 0.0, 1.0) * np.clip((z - 0.30) / 0.08, 0.0, 1.0) * np.clip((0.46 - z) / 0.06, 0.0, 1.0)
-    cheek = np.stack([x * 1.2, np.full_like(z, 0.45), np.full_like(z, -0.55)], axis=-1)
-    # flanks and belly: straight down
-    down = np.stack([np.full_like(z, 0.0), np.full_like(z, 0.0), -np.ones_like(z)], axis=-1)
+def dilate_uv(arr, cover, steps=10):
+    out = arr.copy()
+    mask = cover.copy()
+    is_vec = out.ndim == 3
+    for _ in range(steps):
+        empty = ~mask
+        if not empty.any():
+            break
+        acc = np.zeros_like(out)
+        cnt = np.zeros(mask.shape, dtype=np.float64)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                m_shift = np.roll(np.roll(mask, dy, axis=0), dx, axis=1)
+                v_shift = np.roll(np.roll(out, dy, axis=0), dx, axis=1)
+                if is_vec:
+                    acc += v_shift * m_shift[..., None]
+                else:
+                    acc += v_shift * m_shift
+                cnt += m_shift
+        fill = empty & (cnt > 0)
+        if not fill.any():
+            break
+        if is_vec:
+            out[fill] = acc[fill] / cnt[fill][..., None]
+        else:
+            out[fill] = acc[fill] / cnt[fill]
+        mask |= fill
+    return out
 
-    dirs = crown * crown_w[..., None] + ear * ear_w[..., None] + cheek * cheek_w[..., None]
-    weight = crown_w + ear_w + cheek_w
+
+def comb_direction(px, py, pz):
+    x, y, z = px, py, pz
+    ax = np.abs(x)
+    crown_w = np.clip((z - 0.49) / 0.11, 0.0, 1.0)
+    crown = np.stack([x * 1.4, (y - 0.06) * 1.1, np.full_like(z, -0.45)], axis=-1)
+
+    ear_w = np.clip((ax - 0.145) / 0.055, 0.0, 1.0) * np.clip((0.59 - z) / 0.09, 0.0, 1.0) * np.clip((0.10 - y) / 0.08, 0.0, 1.0)
+    ear = np.stack([np.sign(x) * 0.22, np.full_like(z, 0.06), -np.ones_like(z)], axis=-1)
+
+    cheek_w = np.clip((y - 0.08) / 0.08, 0.0, 1.0) * np.clip((z - 0.28) / 0.05, 0.0, 1.0) * np.clip((0.50 - z) / 0.06, 0.0, 1.0)
+    cheek = np.stack([x * 1.35, np.full_like(z, 0.22), np.full_like(z, -0.78)], axis=-1)
+
+    paw_w = np.clip((0.085 - z) / 0.045, 0.0, 1.0) * np.clip((y - 0.09) / 0.05, 0.0, 1.0)
+    paw = np.stack([(x - np.sign(x) * 0.074) * 0.7, np.full_like(z, 0.85), np.full_like(z, -0.55)], axis=-1)
+
+    down = np.stack([x * 0.16, np.full_like(z, 0.04), -np.ones_like(z)], axis=-1)
+
+    dirs = (
+        crown * crown_w[..., None]
+        + ear * ear_w[..., None]
+        + cheek * cheek_w[..., None]
+        + paw * paw_w[..., None]
+    )
+    weight = crown_w + ear_w + cheek_w + paw_w
     dirs = dirs + down * np.clip(1.0 - weight, 0.0, 1.0)[..., None]
     length = np.linalg.norm(dirs, axis=-1, keepdims=True)
     return dirs / np.maximum(length, 1e-6)
 
 
-# ---------------------------------------------------------------------------
-# UV rasterisation
-# ---------------------------------------------------------------------------
 def rasterise(mesh_obj, res):
-    """Bake position / normal / uv-triangle coverage into image space."""
     me = mesh_obj.data
     me.calc_loop_triangles()
     uv_layer = me.uv_layers["UVMap"]
@@ -123,20 +185,14 @@ def rasterise(mesh_obj, res):
     pos = np.zeros((res, res, 3), dtype=np.float64)
     nrm = np.zeros((res, res, 3), dtype=np.float64)
     cover = np.zeros((res, res), dtype=bool)
-    tri_n = np.zeros((res, res, 3), dtype=np.float64)
 
     for lt in me.loop_triangles:
         idx = list(lt.vertices)
         uvs = uv[[lt.loops[0], lt.loops[1], lt.loops[2]]]
-        # fix winding: keep the triangle's own vertex order
         p = verts[idx]
         n = normals[idx]
-        # face normal for a stable tangent frame
-        fn = np.cross(p[1] - p[0], p[2] - p[0])
-        nl = np.linalg.norm(fn)
-        if nl < 1e-12:
+        if np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])) < 1e-12:
             continue
-        fn = fn / nl
 
         minx = max(0, int(np.floor(uvs[:, 0].min() * res)))
         maxx = min(res - 1, int(np.ceil(uvs[:, 0].max() * res)))
@@ -153,85 +209,27 @@ def rasterise(mesh_obj, res):
         b1 = ((gx - uvs[0, 0]) * (uvs[2, 1] - uvs[0, 1]) - (uvs[2, 0] - uvs[0, 0]) * (gy - uvs[0, 1])) / det
         b2 = ((uvs[1, 0] - uvs[0, 0]) * (gy - uvs[0, 1]) - (gx - uvs[0, 0]) * (uvs[1, 1] - uvs[0, 1])) / det
         b0 = 1.0 - b1 - b2
-        inside = (b0 >= -1e-6) & (b1 >= -1e-6) & (b2 >= -1e-6)
+        inside = (b0 >= -1e-5) & (b1 >= -1e-5) & (b2 >= -1e-5)
         if not inside.any():
             continue
         sub = np.zeros((gy.shape[0], gx.shape[1], 3))
-        sub[..., 0] = b0 * p[0, 0] + b1 * p[1, 0] + b2 * p[2, 0]
-        sub[..., 1] = b0 * p[0, 1] + b1 * p[1, 1] + b2 * p[2, 1]
-        sub[..., 2] = b0 * p[0, 2] + b1 * p[1, 2] + b2 * p[2, 2]
         nsub = np.zeros_like(sub)
         for k in range(3):
+            sub[..., k] = b0 * p[0, k] + b1 * p[1, k] + b2 * p[2, k]
             nsub[..., k] = b0 * n[0, k] + b1 * n[1, k] + b2 * n[2, k]
         sl = (slice(miny, maxy + 1), slice(minx, maxx + 1))
         pos[sl][inside] = sub[inside]
         nrm[sl][inside] = nsub[inside]
-        tri_n[sl][inside] = fn
         cover[sl] |= inside
 
-    # normalise interpolated normals
+    pos = dilate_uv(pos, cover, steps=10)
+    nrm = dilate_uv(nrm, cover, steps=10)
     ln = np.linalg.norm(nrm, axis=-1, keepdims=True)
     nrm = nrm / np.maximum(ln, 1e-9)
-    return pos, nrm, cover, tri_n, uv, verts
-
-
-def uv_to_3d_tangent(uv, verts, me, pos, nrm, res):
-    """Project the 3D comb field into UV space using each triangle's Jacobian."""
-    flow = np.zeros((res, res, 2), dtype=np.float64)
-    strength = np.zeros((res, res), dtype=np.float64)
-    me.calc_loop_triangles()
-    uv_layer = me.uv_layers["UVMap"]
-    uvl = np.array([[d.uv[0], d.uv[1]] for d in uv_layer.data])
-    for lt in me.loop_triangles:
-        idx = list(lt.vertices)
-        uvs = uvl[[lt.loops[0], lt.loops[1], lt.loops[2]]]
-        p = verts[idx]
-        # Jacobian of the UV->3D map, per axis
-        e1 = p[1] - p[0]
-        e2 = p[2] - p[0]
-        d1 = np.array([uvs[1, 0] - uvs[0, 0], uvs[1, 1] - uvs[0, 1]])
-        d2 = np.array([uvs[2, 0] - uvs[0, 0], uvs[2, 1] - uvs[0, 1]])
-        det = d1[0] * d2[1] - d2[0] * d1[1]
-        if abs(det) < 1e-14:
-            continue
-        # UV direction of a 3D direction c solves  e1*a + e2*b = c  then uv = a*d1 + b*d2
-        centre = (p[0] + p[1] + p[2]) / 3.0
-        c = comb_direction(np.array([centre[0]]), np.array([centre[1]]), np.array([centre[2]]))[0]
-        # least squares in the triangle's plane
-        A = np.stack([e1, e2], axis=1)  # 3x2
-        try:
-            ab, *_ = np.linalg.lstsq(A, c, rcond=None)
-        except np.linalg.LinAlgError:
-            continue
-        uv_dir = ab[0] * d1 + ab[1] * d2
-        n_uv = np.linalg.norm(uv_dir)
-        if n_uv < 1e-12:
-            continue
-        uv_dir = uv_dir / n_uv
-        minx = max(0, int(np.floor(uvs[:, 0].min() * res)))
-        maxx = min(res - 1, int(np.ceil(uvs[:, 0].max() * res)))
-        miny = max(0, int(np.floor(uvs[:, 1].min() * res)))
-        maxy = min(res - 1, int(np.ceil(uvs[:, 1].max() * res)))
-        if maxx < minx or maxy < miny:
-            continue
-        xs = (np.arange(minx, maxx + 1) + 0.5) / res
-        ys = (np.arange(miny, maxy + 1) + 0.5) / res
-        gx, gy = np.meshgrid(xs, ys)
-        det2 = (uvs[1, 0] - uvs[0, 0]) * (uvs[2, 1] - uvs[0, 1]) - (uvs[2, 0] - uvs[0, 0]) * (uvs[1, 1] - uvs[0, 1])
-        b1 = ((gx - uvs[0, 0]) * (uvs[2, 1] - uvs[0, 1]) - (uvs[2, 0] - uvs[0, 0]) * (gy - uvs[0, 1])) / det2
-        b2 = ((uvs[1, 0] - uvs[0, 0]) * (gy - uvs[0, 1]) - (gx - uvs[0, 0]) * (uvs[1, 1] - uvs[0, 1])) / det2
-        b0 = 1.0 - b1 - b2
-        inside = (b0 >= -1e-6) & (b1 >= -1e-6) & (b2 >= -1e-6)
-        if not inside.any():
-            continue
-        sl = (slice(miny, maxy + 1), slice(minx, maxx + 1))
-        flow[sl][inside] = uv_dir
-        strength[sl][inside] = n_uv
-    return flow, strength
+    return pos, nrm, cover
 
 
 def downsample(arr, factor):
-    """Box downsample a HxWxC array by an integer factor."""
     if factor <= 1:
         return arr
     h, w = arr.shape[0] // factor, arr.shape[1] // factor
@@ -239,304 +237,168 @@ def downsample(arr, factor):
     return trimmed.reshape(h, factor, w, factor, -1).mean(axis=(1, 3))
 
 
-def box_blur(a, k=3):
-    """Coverage-weighted box blur over the first two axes."""
-    pad = k // 2
-    shape = ((pad, pad), (pad, pad)) + ((0, 0),) * (a.ndim - 2)
-    p = np.pad(a, shape, mode="edge")
-    out = np.zeros_like(a)
-    for dy in range(k):
-        for dx in range(k):
-            out += p[dy : dy + a.shape[0], dx : dx + a.shape[1]]
-    return out / float(k * k)
-
-
-def smooth_flow(flow, cover, passes=3, k=3):
-    """Per-triangle flow is piecewise constant, which shows up as blocky patches
-    at extreme close-up. Blur it, weighted by UV coverage, and renormalise."""
-    w = cover.astype(np.float64)[..., None]
-    f = flow * w
-    for _ in range(passes):
-        f = box_blur(f, k)
-        wb = box_blur(w, k)
-        f = f / np.maximum(wb, 1e-6)
-    length = np.linalg.norm(f, axis=-1, keepdims=True)
-    out = np.where(length > 1e-6, f / np.maximum(length, 1e-6), np.array([1.0, 0.0]))
-    return out
-
-
-def flow_from_positions(pos, cover):
-    """Per-texel UV-space direction of the 3D comb field, plus the local texel
-    size in metres.
-
-    Deriving the flow from the baked position map (rather than from each
-    triangle's Jacobian) keeps it continuous across the surface: the previous
-    per-triangle version was piecewise constant, which stamped a 10-20 px
-    chevron repeat along the triangle edges.
-    """
-    P = pos.astype(np.float32)
-    dPu = np.zeros_like(P)
-    dPv = np.zeros_like(P)
-    dPu[:, 1:-1] = P[:, 2:] - P[:, :-2]
-    dPv[1:-1, :] = P[2:, :] - P[:-2, :]
-    dPu[:, 0] = dPu[:, 1]
-    dPu[:, -1] = dPu[:, -2]
-    dPv[0, :] = dPv[1, :]
-    dPv[-1, :] = dPv[-2, :]
-
-    c = comb_direction(P[..., 0].astype(np.float64), P[..., 1].astype(np.float64), P[..., 2].astype(np.float64)).astype(np.float32)
-
-    A = (dPu * dPu).sum(-1)
-    B = (dPu * dPv).sum(-1)
-    C = (dPv * dPv).sum(-1)
-    D = (dPu * c).sum(-1)
-    E = (dPv * c).sum(-1)
-    det = A * C - B * B
-    ok = (np.abs(det) > 1e-20) & cover
-    det = np.where(ok, det, 1.0)
-    a = (C * D - B * E) / det
-    b = (A * E - B * D) / det
-    uv_dir = np.stack([a, b], axis=-1)
-    length = np.linalg.norm(uv_dir, axis=-1, keepdims=True)
-    uv_dir = np.where(length > 1e-9, uv_dir / np.maximum(length, 1e-9), np.array([1.0, 0.0], dtype=np.float32))
-
-    # metres per texel along each UV axis, averaged to a local texel size
-    tu = np.linalg.norm(dPu, axis=-1)
-    tv = np.linalg.norm(dPv, axis=-1)
-    texel_m = 0.5 * (tu + tv)
-    # smooth the texel size so the strand frequency changes gently
-    texel_m = box_blur(texel_m[..., None], 5)[..., 0]
-    texel_m = np.where(cover, np.maximum(texel_m, 1e-5), 1.0)
-    return uv_dir.astype(np.float64), texel_m.astype(np.float64)
-
-
 def main():
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("BunnyBody"))
     log(f"baking {body.name}: {len(body.data.polygons)} tris, uv {[l.name for l in body.data.uv_layers]}")
 
-    pos, nrm, cover, tri_n, uv, verts = rasterise(body, RES_ALBEDO)
-    log(f"rasterised coverage {cover.mean():.3f}")
+    pos, nrm, cover = rasterise(body, RES_ALBEDO)
+    log(f"rasterised coverage {cover.mean():.3f} (with 10px UV gutter dilation)")
 
-    flow, texel_m = flow_from_positions(pos, cover)
-    flow = smooth_flow(flow, cover, passes=2, k=3)
-    log("flow field done (per-texel, metric)")
+    comb = comb_direction(pos[..., 0], pos[..., 1], pos[..., 2])
 
-    # ---- strand field -----------------------------------------------------
-    # Strand coordinates are in METRES (texel coordinate x local texel size), so
-    # the grain has the same physical scale on the ear island as on the cheek
-    # even though their texel densities differ. Each term is box-filtered over
-    # the texel footprint (four sub-texel samples): at 1.5 mm/texel the across-
-    # strand period is barely two texels, and point sampling turned that into an
-    # isotropic pebble on the diagonally-oriented ear islands (critic F2).
-    yy, xx = np.mgrid[0:RES_ALBEDO, 0:RES_ALBEDO]
-    uvn = np.stack([xx / RES_ALBEDO, yy / RES_ALBEDO], axis=-1)
-    d = flow
-    perp = np.stack([-d[..., 1], d[..., 0]], axis=-1)
-    along_tex = (uvn * d).sum(axis=-1) * RES_ALBEDO
-    across_tex = (uvn * perp).sum(axis=-1) * RES_ALBEDO
-    along_m = along_tex * texel_m
-    across_m = across_tex * texel_m
+    # ---- Pure 3D LIC multi-scale combed fur (zero triangle/UV artifacts!) ----
+    # 1. Fine combed strands (~2.1 mm wide, ~14 mm long) for close-up crispness
+    fine_s = lic_3d(pos, comb, cross_scale=0.0021, step_along=0.0024, taps=3, seed=3.7)
+    fine_s = np.clip((fine_s - 0.5) * 2.5 + 0.5, 0.0, 1.0)
+    # 2. Medium combed fur tufts (~4.2 mm wide, ~26 mm long) — survives phone gameplay zoom!
+    mid_t = lic_3d(pos, comb, cross_scale=0.0042, step_along=0.0044, taps=3, seed=15.3)
+    mid_t = np.clip((mid_t - 0.5) * 2.3 + 0.5, 0.0, 1.0)
+    # 3. Gentle combed locks (~7.5 mm wide, ~42 mm long) — directional flow on ears/forehead/chest
+    macro_l = lic_3d(pos, comb, cross_scale=0.0075, step_along=0.0070, taps=3, seed=27.4)
+    macro_l = np.clip((macro_l - 0.5) * 2.0 + 0.5, 0.0, 1.0)
+    # 4. Crisp guard-hair highlights along combed strands
+    guard_raw = lic_3d(pos, comb, cross_scale=0.0028, step_along=0.0036, taps=3, seed=39.1)
+    guard = np.clip((guard_raw - 0.62) / 0.30, 0.0, 1.0)
+    log("3D LIC multi-scale fur field done")
 
-    # metre shifts for +/- 0.25 texel along each UV axis, projected through the
-    # local flow frame. Averaging the four corners is a cheap box filter.
-    a_u = 0.25 * d[..., 0] * texel_m
-    a_v = 0.25 * d[..., 1] * texel_m
-    c_u = 0.25 * perp[..., 0] * texel_m
-    c_v = 0.25 * perp[..., 1] * texel_m
+    strand = np.clip(0.42 * fine_s + 0.38 * mid_t + 0.20 * macro_l, 0.0, 1.0)
 
-    def noise_stack(along, across, fine_input):
-        # anisotropic noise: slow along the comb, fast across it -> strands.
-        # 1.9 mm across-strand spacing is still inside the reference's 1-3 px
-        # pile at the close-up, but now resolves instead of aliasing.
-        strand = (
-            0.50 * value_noise(along / 0.0085, across / 0.0019, 3.7)
-            + 0.30 * value_noise(along / 0.0036, across / 0.0018, 8.1)
-            + 0.20 * value_noise(along / 0.0015, across / 0.0015, 13.3)
-        )
-        strand = np.clip((strand - 0.5) * 1.9 + 0.5, 0.0, 1.0)
-        # clumps: strands group into tufts with gaps between them
-        clump = value_noise(along / 0.024, across / 0.0075, 21.0)
-        clump = np.clip((clump - 0.5) * 1.7 + 0.5, 0.0, 1.0)
-        # a few guard hairs standing proud of the pile
-        guard = np.clip((value_noise(along / 0.012, across / 0.0028, 31.0) - 0.70) / 0.30, 0.0, 1.0)
-        return strand, clump, guard, fine_input
-
-    fine_field = value_noise(xx / 1.35, yy / 1.35, 11.0) - 0.5
-    accum = None
-    for su, sv in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
-        sample = noise_stack(
-            along_m + su * a_u + sv * a_v,
-            across_m + su * c_u + sv * c_v,
-            fine_field,
-        )
-        accum = sample if accum is None else tuple(a + b for a, b in zip(accum, sample))
-    strand, clump, guard, fine = tuple(a / 4.0 for a in accum)
-
-    # ---- albedo ----------------------------------------------------------
+    # ---- Regional colour palette (Reference B) ---------------------------
     base = srgb_to_linear(COLOUR_MEDIAN)
     dark = srgb_to_linear(COLOUR_DARK)
     lit = srgb_to_linear(COLOUR_LIT)
-    under = srgb_to_linear(COLOUR_UNDER_EAR)
+    chest_col = srgb_to_linear(COLOUR_CHEST)
+    paw_col = srgb_to_linear(COLOUR_PAW)
+    blush_col = srgb_to_linear(COLOUR_BLUSH)
+    under_ear = srgb_to_linear(COLOUR_UNDER_EAR)
 
     px, py, pz = pos[..., 0], pos[..., 1], pos[..., 2]
-    value_term = 1.0 + 0.100 * (strand - 0.5) * 2.0
-    value_term *= 1.0 + 0.050 * (clump - 0.5) * 2.0
-    value_term *= 1.0 + 0.030 * (fine * 2.0) + 0.100 * guard
-    strand_rand = np.clip(0.5 + 0.5 * np.sin((along_m / 0.0021) + (across_m / 0.0019) * 3.1), 0.0, 1.0)
-    albedo = base[None, None, :] * value_term[..., None]
+    ax = np.abs(px)
 
-    # hue jitter +-6 degrees: mix toward a redder and a yellower variant
-    redder = srgb_to_linear((0x9E, 0x55, 0x2C))
-    yellower = srgb_to_linear((0x92, 0x64, 0x3A))
-    mix = (strand_rand - 0.5) * 2.0  # -1..1
-    hue_mix = np.clip(0.5 + 0.16 * mix, 0.0, 1.0)[..., None]
-    hue_a = albedo * (1 - hue_mix) + redder[None, None, :] * (value_term[..., None]) * hue_mix
-    hue_b = albedo * hue_mix + yellower[None, None, :] * (value_term[..., None]) * (1 - hue_mix)
-    albedo = np.where((mix < 0)[..., None], hue_a, hue_b)
-
-    # under-ear shadow band (measured #834C26), outside the cheek line only
-    ear_band = (
-        np.clip((np.abs(px) - 0.20) / 0.05, 0.0, 1.0)
-        * np.clip((0.50 - pz) / 0.06, 0.0, 1.0)
-        * np.clip((pz - 0.16) / 0.05, 0.0, 1.0)
-        * np.clip((0.10 - np.abs(py - 0.03)) / 0.08, 0.0, 1.0)
-    )[..., None]
-    albedo = albedo * (1 - 0.45 * ear_band) + under[None, None, :] * (0.45 * ear_band) * 0.94
-
-    # cooler, greyer belly/chest: desaturate slightly. Constrained to the front
-    # underside so it cannot bleed onto the ear islands, which also hang low.
-    belly = (
-        np.clip((0.26 - pz) / 0.10, 0.0, 1.0)
-        * np.clip((py - 0.06) / 0.08, 0.0, 1.0)
-        * np.clip((0.15 - np.abs(px)) / 0.06, 0.0, 1.0)
-    )[..., None]
-    grey = albedo.mean(axis=-1, keepdims=True)
-    albedo = albedo * (1 - 0.14 * belly) + (grey * 1.02 + 0.008) * (0.14 * belly)
-
-    # inner-ear fold: the face that points back toward the head sits in shadow,
-    # which is what makes the drape read as a cup rather than a flat paddle.
-    inner_ear = (
-        np.clip((np.abs(px) - 0.20) / 0.06, 0.0, 1.0)
-        * np.clip((0.58 - pz) / 0.12, 0.0, 1.0)
-        * np.clip(-nrm[..., 0] * np.sign(px), 0.0, 1.0)
-    )[..., None]
-    albedo = albedo * (1 - 0.08 * inner_ear)
-
-    # ---- rabbit muzzle + pad/cheek boundary (2026-11-29 round 4) ---------
-    # The black nose leather and the floating mouth ellipse are gone; the
-    # muzzle is fur now. This bake only adds broad, low-frequency shading: the
-    # two lobes are slightly lifted, the pad/cheek boundary is a soft AO ring and
-    # the cheeks get a shade. The crisp Y philtrum + thin mouth line are drawn
-    # in bind-pose space in the runtime Fur_Coat shader, because the muzzle UV
-    # island is only ~21x32 texels and cannot carry a 2 px line.
-    face_front = np.clip((py - 0.145) / 0.055, 0.0, 1.0)
-    muzzle_ell = np.sqrt((px / 0.060) ** 2 + ((pz - 0.292) / 0.048) ** 2 + ((py - 0.245) / 0.034) ** 2)
-    muzzle = np.clip(1.0 - (muzzle_ell - 0.60) / 0.40, 0.0, 1.0) * face_front
-
-    # broad soft cheek shadow under the mound line: the reference's W reads as
-    # shading, not a painted shape.
-    cheek_shade = np.exp(-(((np.abs(px) - 0.060) / 0.045) ** 2 + ((pz - 0.292) / 0.038) ** 2)) * face_front
-    albedo = albedo * (1 - 0.10 * cheek_shade[..., None])
-
-    # pad/cheek AO ring: a single soft trough where the two lobes meet the
-    # cheeks. Never a light patch, and 17 mm wide so it cannot alias into a fold.
-    pad_ring = np.sqrt((px / 0.068) ** 2 + ((pz - 0.296) / 0.052) ** 2)
-    crease = np.exp(-(((pad_ring - 1.0) / 0.16) ** 2))
-    crease *= smoothstep_np(0.262, 0.278, pz) * (1.0 - smoothstep_np(0.330, 0.346, pz))
-    crease *= smoothstep_np(0.012, 0.030, np.abs(px)) * face_front
-    albedo = albedo * (1 - 0.07 * crease[..., None])
-
-    # pad lobes: a very slight warm lift from the form, not a decal
-    lobes = np.exp(-(((np.abs(px) - 0.030) / 0.024) ** 2 + ((pz - 0.293) / 0.022) ** 2)) * face_front
-    albedo = albedo * (1 + 0.020 * lobes[..., None])
-
-    # soft fur-break around where the nose leather used to sit: darkening only
-    nose = np.exp(-(((px / 0.026) ** 2 + ((pz - 0.313) / 0.020) ** 2)) * 1.2) * face_front
-    albedo = albedo * (1 - 0.06 * nose[..., None])
-    mouth_z = 0.271 + 0.010 * np.clip(np.abs(px) / 0.034, 0.0, 1.0) ** 1.7
-
-    # Eye rims: a soft socket shadow so the bigger bead reads as buried in fur.
-    # The first pass had the top-arc term inverted (it darkened the cheek, not
-    # the socket); the arc is now genuinely above the eye line, and the ring is
-    # tighter than the 1.5x-eye attempt so the socket cannot read as a smudge.
-    for ex in (-0.118, 0.118):
-        d_eye = np.sqrt(((px - ex) / 0.036) ** 2 + ((pz - 0.445) / 0.034) ** 2)
-        rim = np.clip(1.0 - (d_eye - 0.50) / 0.50, 0.0, 1.0)[..., None]
-        top = np.clip((pz - 0.455) / 0.025, 0.0, 1.0)[..., None]
-        albedo = albedo * (1 - (0.24 + 0.12 * top) * rim)
-
-    # measured against the room's actual key light: without this the close-up
-    # renders ~11% brighter than the reference median (#975D32).
-    # per-channel calibration measured against the reference render: the room's
-    # warm key lifts red and drops blue, so the coat needs a blue-weighted gain
-    # to land on the measured #975D32 rather than a tan.
-    albedo = albedo * np.array([1.20, 1.10, 1.55])
-    albedo = np.clip(albedo, 0.0, 1.0)
-
-    # ---- normal map from the strand height -------------------------------
-    # The pad, lobes and cheek crease are real geometry now. The normal field
-    # only adds a broad, shallow philtrum groove and a soft lip crease on top
-    # of it: wide, low-relief, never a hard raised line.
-    phil_h = -0.32 * np.exp(-((px / 0.010) ** 2)) * (
-        smoothstep_np(0.280, 0.294, pz) * (1.0 - smoothstep_np(0.306, 0.320, pz))
+    coat_mix = np.clip(0.50 + 0.56 * (strand - 0.5) + 0.16 * (macro_l - 0.5) + 0.18 * guard, 0.0, 1.0)[..., None]
+    albedo = np.where(
+        coat_mix < 0.5,
+        dark[None, None, :] * (1.0 - coat_mix * 2.0) + base[None, None, :] * (coat_mix * 2.0),
+        base[None, None, :] * (2.0 - coat_mix * 2.0) + lit[None, None, :] * (coat_mix * 2.0 - 1.0),
     )
-    mouth_h = -0.14 * np.exp(-(((pz - mouth_z) / 0.008) ** 2)) * (
-        1.0 - smoothstep_np(0.026, 0.040, np.abs(px))
+
+    # Warm rufous richness on crown, forehead bridge, and upper ears
+    rufous_zone = np.clip(
+        smoothstep_np(0.38, 0.54, pz) * smoothstep_np(-0.04, 0.08, py),
+        0.0,
+        1.0,
+    )[..., None]
+    rufous_tint = srgb_to_linear((0xB6, 0x5E, 0x24))[None, None, :]
+    albedo = albedo * (1.0 - 0.22 * rufous_zone) + rufous_tint * (0.22 * rufous_zone) * (0.76 + 0.48 * coat_mix)
+
+    # Distinctly lighter warm cream-apricot chest & belly bib (Priority 3: clearly visible at distance!)
+    chest_bib = (
+        smoothstep_np(0.305, 0.235, pz)
+        * smoothstep_np(0.015, 0.110, py)
+        * smoothstep_np(0.185, 0.080, ax)
+    )[..., None]
+    albedo = albedo * (1.0 - 0.66 * chest_bib) + chest_col[None, None, :] * (0.66 * chest_bib) * (0.82 + 0.36 * coat_mix)
+
+    # Warm cream-buff front paws & hind toes (Priority 4)
+    front_paws = (
+        smoothstep_np(0.105, 0.035, pz)
+        * smoothstep_np(0.090, 0.145, py)
+        * smoothstep_np(0.158, 0.112, ax)
     )
-    cheek_h = np.zeros_like(px)
-    for sx in (-0.088, 0.088):
-        cheek_h = cheek_h + np.exp(-(((px - sx) / 0.075) ** 2 + ((pz - 0.308) / 0.070) ** 2) * 0.9)
-    cheek_h = 0.25 * cheek_h
-    muzzle_h = 0.15 * muzzle
-    # Two height fields with independent slopes. The strand field is high
-    # frequency and anisotropic; the muzzle field is low frequency and must be
-    # scaled harder or it disappears under the grain, but not so hard that a
-    # 2-texel mask becomes a lit ridge.
-    h_fur = 1.00 * strand + 0.10 * clump + 0.05 * guard
-    h_face = (phil_h + mouth_h + cheek_h + muzzle_h) * face_front
+    hind_toes = (
+        smoothstep_np(0.064, 0.020, pz)
+        * smoothstep_np(0.135, 0.165, ax)
+        * smoothstep_np(-0.015, 0.045, py)
+    )
+    paw_zone = np.clip(front_paws + hind_toes, 0.0, 1.0)[..., None]
+    albedo = albedo * (1.0 - 0.68 * paw_zone) + paw_col[None, None, :] * (0.68 * paw_zone) * (0.84 + 0.32 * coat_mix)
+
+    # Crisp warm AO in the 3 toe valleys of each front paw + between-paws chest shadow + sole rim
+    toe_ao = np.zeros_like(px)
+    for cleft_x in (0.043, 0.074, 0.105):
+        d_cleft = (ax - cleft_x) / 0.0068
+        toe_ao += np.exp(-(d_cleft * d_cleft))
+    toe_ao *= smoothstep_np(0.165, 0.195, py) * smoothstep_np(0.062, 0.028, pz) * smoothstep_np(0.002, 0.010, pz)
+    between_paws = np.exp(-((px / 0.024) ** 2)) * smoothstep_np(0.085, 0.140, py) * smoothstep_np(0.088, 0.048, pz)
+    sole_ao = smoothstep_np(0.014, 0.002, pz) * 0.24
+    albedo *= (1.0 - np.clip(0.30 * toe_ao + 0.36 * between_paws + sole_ao, 0.0, 0.48))[..., None]
+
+    # Hint of inner-ear blush (Priority 5): soft rosy-peach inside the forward-cupped concave ear dish
+    ear_inward = np.clip(-nrm[..., 0] * np.sign(px) * 0.68 + nrm[..., 1] * 0.58, 0.0, 1.0)
+    inner_ear_blush = (
+        smoothstep_np(0.180, 0.220, ax)
+        * smoothstep_np(0.510, 0.415, pz)
+        * smoothstep_np(0.118, 0.175, pz)
+        * smoothstep_np(0.12, 0.52, ear_inward)
+    )[..., None]
+    albedo = albedo * (1.0 - 0.50 * inner_ear_blush) + blush_col[None, None, :] * (0.50 * inner_ear_blush) * (0.88 + 0.24 * coat_mix)
+
+    # Under-ear fold shadow on the cheek/shoulder side
+    ear_crease = (
+        smoothstep_np(0.150, 0.195, ax)
+        * smoothstep_np(0.515, 0.435, pz)
+        * smoothstep_np(0.150, 0.220, pz)
+        * smoothstep_np(0.110, 0.045, py)
+    )[..., None]
+    albedo = albedo * (1.0 - 0.30 * ear_crease) + under_ear[None, None, :] * (0.30 * ear_crease)
+
+    # ---- Soft Holland Lop face lifts & W-jawline -------------------------
+    face_front = smoothstep_np(0.085, 0.145, py)
+
+    # Warm buff lift on the lower whisker pads, lower cheek margin, and oblique brow fold
+    pad_lift = np.exp(-(((ax - 0.044) / 0.052) ** 2 + ((pz - 0.334) / 0.036) ** 2)) * face_front
+    brow_z = 0.486 - 0.30 * ((ax - 0.075) / 0.045) * 0.018
+    brow_lift = np.exp(-(((ax - 0.098) / 0.040) ** 2 + ((pz - brow_z) / 0.018) ** 2)) * face_front
+    lift_w = np.clip(0.32 * pad_lift + 0.22 * brow_lift, 0.0, 0.38)[..., None]
+    albedo = albedo * (1.0 - lift_w) + chest_col[None, None, :] * lift_w * (0.88 + 0.24 * coat_mix)
+
+    # Soft W-shaped under-cheek & under-chin collar shadow
+    jaw_z = 0.294 - 0.006 * np.cos(np.minimum(1.0, ax / 0.088) * np.pi)
+    jaw_ao = np.exp(-(((pz - jaw_z) / 0.018) ** 2)) * smoothstep_np(0.165, 0.030, ax) * face_front
+    albedo *= (1.0 - 0.18 * jaw_ao[..., None])
+
+    # Eye socket warm shading
+    for ex in (-0.100, 0.100):
+        d_eye = np.sqrt(((px - ex) / 0.032) ** 2 + ((pz - 0.452) / 0.032) ** 2)
+        rim = np.clip(1.0 - (d_eye - 0.45) / 0.55, 0.0, 1.0)[..., None]
+        top = np.clip((pz - 0.458) / 0.024, 0.0, 1.0)[..., None]
+        albedo *= (1.0 - (0.20 + 0.12 * top) * rim)
+
+    albedo = np.clip(albedo * np.array([1.10, 1.04, 0.98]), 0.0, 1.0)
+
+    # ---- Normal map from smooth 3D LIC height field ----------------------
+    h_fur = 0.46 * fine_s + 0.36 * mid_t + 0.18 * macro_l + 0.08 * guard
+    h_detail = -0.16 * toe_ao - 0.10 * jaw_ao
     gxf = np.gradient(h_fur, axis=1)
     gyf = np.gradient(h_fur, axis=0)
-    gxf_face = np.gradient(h_face, axis=1)
-    gyf_face = np.gradient(h_face, axis=0)
+    gxd = np.gradient(h_detail, axis=1)
+    gyd = np.gradient(h_detail, axis=0)
     gmag = np.sqrt(gxf * gxf + gyf * gyf)
     ref = np.percentile(gmag[cover], 95) if cover.any() else 1.0
-    k_fur = 0.50 / max(ref, 1e-9)
-    k_face = 6.5
-    nx = -(gxf * k_fur + gxf_face * k_face)
-    ny = -(gyf * k_fur + gyf_face * k_face)
+    k_fur = 0.58 / max(ref, 1e-9)
+    nx = -(gxf * k_fur + gxd * 3.2)
+    ny = -(gyf * k_fur + gyd * 3.2)
     nz = np.ones_like(nx)
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
     normal_rgb = np.stack([nx / ln, ny / ln, nz / ln], axis=-1) * 0.5 + 0.5
 
-    # ---- roughness -------------------------------------------------------
-    rough = 0.58 + 0.14 * (strand - 0.5) * 2.0
-    rough = rough * (1 - 0.10 * belly[..., 0])
-    rough = rough * (1 - 0.18 * nose)
-    rough = np.clip(rough, 0.42, 0.76)
+    # ---- Roughness -------------------------------------------------------
+    rough = 0.65 + 0.12 * (strand - 0.5) * 2.0
+    rough = np.clip(rough - 0.05 * chest_bib[..., 0] - 0.05 * guard, 0.50, 0.80)
 
-    # ---- fur mask (RGBA) --------------------------------------------------
-    # A = strand coverage cells, RGB = root->tip tint. The alpha is remapped to a
-    # sparse, crisp cell mask: 12 blended shell layers of mid-grey coverage would
-    # otherwise stack into a milky halo instead of isolated strands.
-    cells = value_noise(along_m / 0.0028, across_m / 0.0022, 41.0)
-    cov = np.clip((cells - 0.38) / 0.30, 0.0, 1.0) * (0.42 + 0.58 * strand) * (0.55 + 0.45 * clump)
-    cov = smoothstep_np(0.26, 0.62, cov)
-    # The muzzle is fur now, so the shell pass is not masked out anywhere: the
-    # grazing-angle fade in the runtime shader keeps the interior clean.
-    root = srgb_to_linear(COLOUR_DARK)
-    tip = srgb_to_linear(COLOUR_LIT)
-    tint_mix = np.clip(
-        0.5 + 0.5 * (strand - 0.5) * 2.0 + 0.25 * (clump - 0.5) * 2.0 + 0.30 * guard,
-        0.0,
-        1.0,
-    )[..., None]
-    tint = root[None, None, :] * (1 - tint_mix) + tip[None, None, :] * tint_mix
+    # ---- Fur shell mask (3D LIC tufted cells + matching regional tint) ----
+    cells_fine = lic_3d(pos, comb, cross_scale=0.0025, step_along=0.0022, taps=2, seed=47.1)
+    cells_tuft = lic_3d(pos, comb, cross_scale=0.0048, step_along=0.0045, taps=2, seed=61.3)
+    cells = 0.50 * cells_fine + 0.50 * cells_tuft
+    cov = np.clip((cells - 0.34) / 0.30, 0.0, 1.0) * (0.45 + 0.55 * strand)
+    cov = smoothstep_np(0.20, 0.58, cov)
 
-    # ---- write images ----------------------------------------------------
+    # Smooth warm under-coat tint for shells (no bright guard spikes that stipple on grazing slopes!)
+    smooth_mix = np.clip(0.45 + 0.30 * (mid_t - 0.5), 0.0, 1.0)[..., None]
+    shell_tint = np.clip(albedo * (0.82 + 0.10 * smooth_mix), 0.0, 1.0)
+
     def save_rgb(name, arr, res):
         img = bpy.data.images.new(name, width=res, height=res, alpha=False)
-        # Non-Color: the PNG bytes are exactly what we write (we do the sRGB
-        # encode ourselves for albedo, and raw for normal/roughness).
         img.colorspace_settings.name = "Non-Color"
         rgba = np.ones((res, res, 4), dtype=np.float32)
         rgba[..., :3] = np.clip(arr, 0.0, 1.0)
@@ -560,14 +422,11 @@ def main():
         img.save()
         log(f"wrote {path}")
 
-    # albedo is stored sRGB (Blender writes 8-bit sRGB PNG from linear floats
-    # only when the image colourspace says so), so convert explicitly here and
-    # mark the image Non-Color to stop a second conversion on save.
     save_rgb("bunny_albedo.png", linear_to_srgb(albedo), RES_ALBEDO)
     save_rgb("bunny_normal.png", normal_rgb, RES_NORMAL)
     rough_small = downsample(np.repeat(rough[..., None], 3, axis=-1), RES_ALBEDO // RES_ROUGH)
     save_rgb("bunny_rough.png", rough_small, RES_ROUGH)
-    save_rgba("bunny_fur_mask.png", linear_to_srgb(tint), cov, RES_MASK)
+    save_rgba("bunny_fur_mask.png", linear_to_srgb(shell_tint), cov, RES_MASK)
 
     np.save(os.path.join(OUT, "ao_input_cover.npy"), cover)
     log("maps written; AO is baked separately with Cycles")

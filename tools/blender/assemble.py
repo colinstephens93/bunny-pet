@@ -1,13 +1,4 @@
-"""Assemble the Stage 1 bunny: baked material, skinning to the v2 armature, export.
-
-Steps:
-  1. load the sculpted body (already UV'd)
-  2. bake ambient occlusion with Cycles, fold it into the albedo
-     (a matte coat: avoids a fourth sampler and the aoMap UV-channel trap)
-  3. build the Fur_Coat PBR material from the baked maps
-  4. skin to the EXISTING BunnyArmature (Automatic Weights + verification)
-  5. stash every one of the 10 actions on the armature
-  6. export public/bunny_lop.glb and write a build report
+"""Assemble the hero bunny: Cycles AO bake, regional fur shells, clean skinning, GLB export.
 
 Run:
   blender --background --factory-startup tools/blender/work/stage1_body.blend \
@@ -27,7 +18,7 @@ OUT_GLB = os.path.join(REPO, "public", "bunny_lop.glb")
 REPORT = os.path.join(REPO, "tools", "blender", "work", "assemble-report.json")
 
 AO_RES = 512
-AO_STRENGTH = 0.45
+AO_STRENGTH = 0.38
 
 CONTRACT_BONES = [
     "Root", "Spine", "Chest", "Neck", "Head", "Jaw",
@@ -45,13 +36,51 @@ def log(msg):
     print(f"[assemble] {msg}")
 
 
+def dilate_2d(arr, cover, steps=8):
+    out = arr.copy()
+    mask = cover.copy()
+    for _ in range(steps):
+        empty = ~mask
+        if not empty.any():
+            break
+        acc = np.zeros_like(out)
+        cnt = np.zeros_like(out)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                m_s = np.roll(np.roll(mask, dy, axis=0), dx, axis=1)
+                v_s = np.roll(np.roll(out, dy, axis=0), dx, axis=1)
+                acc += v_s * m_s
+                cnt += m_s
+        fill = empty & (cnt > 0)
+        if not fill.any():
+            break
+        out[fill] = acc[fill] / cnt[fill]
+        mask |= fill
+    return out
+
+
+def bilinear_upsample_2x(arr):
+    """Smooth 2x upsample (replaces blocky nearest-neighbour AO upsampling)."""
+    h, w = arr.shape
+    up = np.repeat(np.repeat(arr, 2, axis=0), 2, axis=1)
+    # 3x3 box smooth on the 2x grid == tent/bilinear filter
+    p = np.pad(up, ((1, 1), (1, 1)), mode="edge")
+    acc = np.zeros_like(up)
+    for dy in range(3):
+        for dx in range(3):
+            acc += p[dy : dy + h * 2, dx : dx + w * 2]
+    return acc / 9.0
+
+
 def bake_ao(body, res=AO_RES):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 64
     scene.cycles.use_denoising = False
     try:
-        scene.world.light_settings.distance = 0.06
+        scene.world.light_settings.distance = 0.065
     except Exception:
         pass
 
@@ -70,7 +99,7 @@ def bake_ao(body, res=AO_RES):
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
     bpy.context.view_layer.objects.active = body
-    bpy.ops.object.bake(type="AO")
+    bpy.ops.object.bake(type="AO", margin=8)
     px = np.array(img.pixels[:], dtype=np.float64).reshape(res, res, 4)
     ao = px[..., 0]
     log(f"AO baked: min {ao.min():.3f} mean {ao.mean():.3f} max {ao.max():.3f}")
@@ -138,7 +167,6 @@ def save_rgba(name, rgb, alpha):
 
 
 def box_downsample(arr, factor):
-    """Box-average an HxW or HxWxC array by an integer factor."""
     if factor <= 1:
         return arr
     h, w = (arr.shape[0] // factor) * factor, (arr.shape[1] // factor) * factor
@@ -146,12 +174,6 @@ def box_downsample(arr, factor):
     if a.ndim == 2:
         return a.reshape(h // factor, factor, w // factor, factor).mean(axis=(1, 3))
     return a.reshape(h // factor, factor, w // factor, factor, a.shape[2]).mean(axis=(1, 3))
-
-
-def upsample(ao, size):
-    """Nearest-neighbour upscale of the 512 AO to the 1024 albedo grid."""
-    f = size // ao.shape[0]
-    return np.repeat(np.repeat(ao, f, axis=0), f, axis=1)
 
 
 def build_material():
@@ -184,7 +206,8 @@ def build_material():
 
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nmap.location = (-320, -20)
-    nmap.inputs["Strength"].default_value = 0.40
+    # Stronger combed fur relief so directional locks read clearly at phone gameplay zoom
+    nmap.inputs["Strength"].default_value = 0.62
     nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -195,27 +218,16 @@ def build_material():
 
     bsdf.inputs["Metallic"].default_value = 0.0
     if "Sheen Weight" in bsdf.inputs:
-        # A faint sheen, not the rim bevel that made the ears read as leather.
-        bsdf.inputs["Sheen Weight"].default_value = 0.06
-        bsdf.inputs["Sheen Roughness"].default_value = 0.85
-        bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.86, 0.72, 1.0)
+        bsdf.inputs["Sheen Weight"].default_value = 0.14
+        bsdf.inputs["Sheen Roughness"].default_value = 0.80
+        bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.84, 0.66, 1.0)
     return mat
 
 
 def build_shell_material():
-    """The blended fur shell material.
-
-    The shell base-colour texture is the baked fur mask: RGB is the root->tip
-    tint and A is the remapped strand coverage. Each shell layer samples the
-    same UV0, and the layer coordinate rides in TEXCOORD_1 (written as
-    UVMap.001) so all twelve layers are one skinned draw.
-    """
     mat = bpy.data.materials.get("Fur_Shell") or bpy.data.materials.new("Fur_Shell")
     mat.use_nodes = True
     mat.use_backface_culling = True
-    # EEVEE Next uses surface_render_method; older builds used blend_method.
-    # Neither drives the glTF alphaMode (the exporter reads the Alpha socket),
-    # but they keep the Blender viewport honest.
     if hasattr(mat, "surface_render_method"):
         mat.surface_render_method = "BLENDED"
     if hasattr(mat, "blend_method"):
@@ -229,35 +241,25 @@ def build_shell_material():
     bsdf.location = (280, 0)
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
-    def tex(path, colorspace, loc):
-        img = bpy.data.images.load(path, check_existing=False)
-        img.colorspace_settings.name = colorspace
-        node = nt.nodes.new("ShaderNodeTexImage")
-        node.image = img
-        node.location = loc
-        node.interpolation = "Linear"
-        return node
-
-    mask = tex(os.path.join(TEX, "bunny_shell.png"), "sRGB", (-620, 260))
+    img = bpy.data.images.load(os.path.join(TEX, "bunny_shell.png"), check_existing=False)
+    img.colorspace_settings.name = "sRGB"
+    mask = nt.nodes.new("ShaderNodeTexImage")
+    mask.image = img
+    mask.location = (-620, 260)
+    mask.interpolation = "Linear"
 
     nt.links.new(mask.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(mask.outputs["Alpha"], bsdf.inputs["Alpha"])
-    # No normal/roughness map on the shells: displaced copies lit with the
-    # coat's normal map produced specular stipple where they caught the key
-    # light. The body carries the relief; the shells carry silhouette only.
-    bsdf.inputs["Roughness"].default_value = 0.95
+    bsdf.inputs["Roughness"].default_value = 0.92
     bsdf.inputs["Metallic"].default_value = 0.0
     return mat
 
 
-def make_shells(body, mat, count=12, length=0.0085, droop=0.15):
-    """Twelve skinned copies of the body, displaced along their normals.
-
-    Built *after* skinning so every shell inherits the body's exact vertex
-    weights (a second Automatic Weights pass could differ and tear the shells
-    off the coat). The copies are joined inner -> outer into one mesh, so the
-    index order is the blend order and the whole stack is a single draw.
-    """
+def make_shells(body, mat, count=12, length=0.0114, droop=0.14):
+    """Twelve skinned copies of the body displaced along normals with regional
+    fur length: lush ~11.5-13 mm fringe on the crown, ears, cheeks and chest,
+    trimmed shorter around the eye sockets, Y-nose cleft, and flat paw soles so
+    features stay crisp and paws stay grounded."""
     layers = []
     for i in range(count):
         dup = body.copy()
@@ -266,14 +268,27 @@ def make_shells(body, mat, count=12, length=0.0085, droop=0.15):
         bpy.context.collection.objects.link(dup)
         dup.data.materials.clear()
         dup.data.materials.append(mat)
-        # (i+1)/count rather than i/(count-1): the innermost layer sits a
-        # fraction of a millimetre proud of the skin instead of z-fighting it.
-        h = length * ((i + 1) / count) ** 1.35
+        base_h = length * ((i + 1) / count) ** 1.30
         for v in dup.data.vertices:
+            x, y, z = v.co.x, v.co.y, v.co.z
+            ax = abs(x)
+            # Trim fur length slightly right inside eye sockets and Y-cleft so shells never veil them
+            eye_d = min(
+                math.hypot(x + 0.100, z - 0.450),
+                math.hypot(x - 0.100, z - 0.450),
+            )
+            eye_trim = 0.42 + 0.58 * min(1.0, max(0.0, (eye_d - 0.022) / 0.028))
+            muzzle_d = math.hypot(x / 1.3, z - 0.352)
+            muzzle_trim = 0.62 + 0.38 * min(1.0, max(0.0, (muzzle_d - 0.024) / 0.030))
+            # Extra plushness on ear edges, crown, and low cheeks
+            plush = 1.0 + 0.14 * min(1.0, max(0.0, (ax - 0.165) / 0.050))
+            # Never push sole vertices downward below z=0
+            sole_trim = min(1.0, max(0.15, z / 0.018))
+            h = base_h * eye_trim * muzzle_trim * plush * sole_trim
             n = v.normal
             v.co.x += n.x * h
             v.co.y += n.y * h
-            v.co.z += n.z * h - droop * h
+            v.co.z = max(0.0, v.co.z + n.z * h - droop * h * sole_trim)
         uv1 = dup.data.uv_layers.get("UVMap.001")
         if uv1 is None:
             uv1 = dup.data.uv_layers.new(name="UVMap.001")
@@ -294,6 +309,116 @@ def make_shells(body, mat, count=12, length=0.0085, droop=0.15):
     return fur
 
 
+def clean_skin_weights(body):
+    """Ensure clean topological separation between the free-hanging ear paddles,
+    the head/cheeks, and the hind feet so Idle, Groom, Hop, and Melt deform smoothly
+    without stretching ear margins or hind-foot tips."""
+    import bmesh as _bm
+
+    groups = {g.name: g.index for g in body.vertex_groups}
+    ear_names = {"Ear_L", "Ear_Mid_L", "Ear_Tip_L", "Ear_R", "Ear_Mid_R", "Ear_Tip_R"}
+    ear_indices = {groups[n] for n in ear_names if n in groups}
+    head_idx = groups.get("Head")
+    chest_idx = groups.get("Chest")
+    spine_idx = groups.get("Spine")
+    if head_idx is None or chest_idx is None or spine_idx is None:
+        return
+
+    # Each ear is a separate topological shell inside BunnyBody, so full connected-component
+    # flood-fill from the ear tip visits 100% of that ear and 0% of the cheek/torso!
+    bm = _bm.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    ear_verts = {"L": set(), "R": set()}
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        seeds = [v.index for v in bm.verts if v.co.x * sx > 0.22 and 0.11 < v.co.z < 0.24]
+        visited = set(seeds)
+        queue = list(seeds)
+        while queue:
+            vi = queue.pop()
+            mv = bm.verts[vi]
+            for e in mv.link_edges:
+                nv = e.other_vert(mv)
+                if nv.index not in visited:
+                    visited.add(nv.index)
+                    queue.append(nv.index)
+        ear_verts[side] = visited
+    bm.free()
+    log(f"clean_skin_weights: ear_L={len(ear_verts['L'])} verts, ear_R={len(ear_verts['R'])} verts")
+
+    all_ear_verts = ear_verts["L"] | ear_verts["R"]
+
+    for v in body.data.vertices:
+        vi = v.index
+        x, y, z = v.co.x, v.co.y, v.co.z
+        ax = abs(x)
+
+        if vi in all_ear_verts:
+            # 1. Free-hanging ear paddle: pure smooth chain Ear -> Ear_Mid -> Ear_Tip (zero Chest/Spine pull!)
+            side = "L" if vi in ear_verts["L"] else "R"
+            b_base = groups[f"Ear_{side}"]
+            b_mid = groups[f"Ear_Mid_{side}"]
+            b_tip = groups[f"Ear_Tip_{side}"]
+            for g in list(v.groups):
+                body.vertex_groups[g.group].remove([vi])
+            if z >= 0.42:
+                t = min(1.0, max(0.0, (0.54 - z) / 0.12))
+                w_head = max(0.0, (z - 0.50) / 0.05) * 0.35
+                rem = 1.0 - w_head
+                if w_head > 1e-4:
+                    body.vertex_groups[head_idx].add([vi], w_head, "REPLACE")
+                body.vertex_groups[b_base].add([vi], rem * (1.0 - t * 0.65), "REPLACE")
+                body.vertex_groups[b_mid].add([vi], rem * (t * 0.65), "REPLACE")
+            elif z >= 0.26:
+                t = min(1.0, max(0.0, (0.42 - z) / 0.16))
+                body.vertex_groups[b_base].add([vi], (1.0 - t) * 0.30, "REPLACE")
+                body.vertex_groups[b_mid].add([vi], (1.0 - t) * 0.70 + t * 0.45, "REPLACE")
+                body.vertex_groups[b_tip].add([vi], t * 0.55, "REPLACE")
+            else:
+                t = min(1.0, max(0.0, (0.26 - z) / 0.12))
+                body.vertex_groups[b_mid].add([vi], (1.0 - t) * 0.45, "REPLACE")
+                body.vertex_groups[b_tip].add([vi], 0.55 + t * 0.45, "REPLACE")
+            continue
+
+        # 2. Non-ear body/head vertices: remove any stray Ear_Mid / Ear_Tip weights
+        removed_w = 0.0
+        for g in list(v.groups):
+            if g.group in ear_indices:
+                bname = body.vertex_groups[g.group].name
+                if "Mid" in bname or "Tip" in bname or z < 0.49:
+                    removed_w += g.weight
+                    body.vertex_groups[g.group].remove([vi])
+        if removed_w > 1e-5:
+            target = head_idx if z > 0.295 else chest_idx
+            cur = sum(g.weight for g in v.groups if g.group == target)
+            body.vertex_groups[target].add([vi], min(1.0, cur + removed_w), "REPLACE")
+
+        # 3. Hind feet (z < 0.068, ax > 0.130, y < 0.095): keep unified with Leg_BL/BR
+        #    so Melt's leg/spine pose never stretches half the foot outward!
+        if z < 0.068 and ax > 0.130 and y < 0.095:
+            side = "L" if x < 0 else "R"
+            leg_b = groups.get(f"Leg_B{side}")
+            leg_bu = groups.get(f"Leg_B{side}_Upper")
+            if leg_b is not None and leg_bu is not None:
+                for g in list(v.groups):
+                    body.vertex_groups[g.group].remove([vi])
+                body.vertex_groups[spine_idx].add([vi], 0.55, "REPLACE")
+                body.vertex_groups[leg_bu].add([vi], 0.25, "REPLACE")
+                body.vertex_groups[leg_b].add([vi], 0.20, "REPLACE")
+            continue
+
+        # 4. Low front cheeks & whisker pads: move cohesively with Head
+        if z > 0.300 and y > 0.090 and ax < 0.182:
+            blend = min(1.0, (z - 0.300) / 0.055) * min(1.0, (y - 0.090) / 0.045)
+            if blend > 0.05:
+                cw = sum(g.weight for g in v.groups if g.group == chest_idx)
+                hw = sum(g.weight for g in v.groups if g.group == head_idx)
+                if cw > 1e-4:
+                    transfer = cw * 0.78 * blend
+                    body.vertex_groups[chest_idx].add([vi], cw - transfer, "REPLACE")
+                    body.vertex_groups[head_idx].add([vi], min(1.0, hw + transfer), "REPLACE")
+
+
 def skin(body, arm):
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
@@ -307,6 +432,8 @@ def skin(body, arm):
         bpy.ops.object.parent_set(type="ARMATURE_ENVELOPE")
         method = "ARMATURE_ENVELOPE"
 
+    clean_skin_weights(body)
+
     groups = {g.name: g.index for g in body.vertex_groups}
     missing = [b for b in CONTRACT_BONES if b not in groups]
     totals = {}
@@ -316,8 +443,13 @@ def skin(body, arm):
             totals[name] = totals.get(name, 0.0) + g.weight
     zero = [b for b in CONTRACT_BONES if totals.get(b, 0.0) < 1e-4]
     log(f"skin method {method}; groups {len(groups)}; missing {missing}; zero-weight {zero}")
-    return {"method": method, "groups": len(groups), "missing": missing, "zero_weight": zero,
-            "weight_totals": {k: round(v, 2) for k, v in sorted(totals.items())}}
+    return {
+        "method": method,
+        "groups": len(groups),
+        "missing": missing,
+        "zero_weight": zero,
+        "weight_totals": {k: round(v, 2) for k, v in sorted(totals.items())},
+    }
 
 
 def stash_actions(arm):
@@ -355,12 +487,7 @@ def export(path):
         export_morph=False,
         export_materials="EXPORT",
         export_image_format="WEBP",
-        export_image_quality=80,
-        # 12 skinned shells are vertex-heavy; meshopt keeps the GLB close to the
-        # plan's 2.5 MB target without a Draco decoder dependency. Three's
-        # GLTFLoader decodes EXT_meshopt_compression via its bundled
-        # MeshoptDecoder addon. TEXCOORD_1 survives compression (attribute
-        # slicing only; the accessors keep their semantics).
+        export_image_quality=68,
         export_meshopt_compression_enable=True,
         export_meshopt_extension="EXT_meshopt_compression",
         export_cameras=False,
@@ -370,26 +497,33 @@ def export(path):
         bpy.ops.export_scene.gltf(**kwargs)
     except TypeError as exc:
         log(f"exporter rejected some kwargs ({exc}); retrying with the core set")
-        core = {k: v for k, v in kwargs.items() if k in {
-            "filepath", "export_format", "use_selection", "export_yup", "export_animations",
-            "export_animation_mode", "export_skins", "export_image_format"}}
+        core = {
+            k: v
+            for k, v in kwargs.items()
+            if k in {
+                "filepath",
+                "export_format",
+                "use_selection",
+                "export_yup",
+                "export_animations",
+                "export_animation_mode",
+                "export_skins",
+                "export_image_format",
+            }
+        }
         bpy.ops.export_scene.gltf(**core)
     log(f"exported {path} ({os.path.getsize(path)} bytes)")
 
 
 def tune_eye_materials():
-    """The reference eye is a half-buried dark bead with no catchlight; v2's
-    glossy black disc plus a white specular dot is the single biggest "toy"
-    tell. Keep the contract materials (found by name) but make them matte and
-    warm, and dim the catchlight to a faint moisture glint."""
+    """Rich, glossy, wet deep-espresso rabbit eyes (Priority 2: dark, glossy, present!)."""
     wanted = {
-        "Eye_Black": ((0.020, 0.017, 0.015, 1.0), 0.62),
-        "Eye_Highlight": ((0.070, 0.052, 0.038, 1.0), 0.55),
+        "Eye_Black": ((0.008, 0.005, 0.004, 1.0), 0.14),
+        "Eye_Highlight": ((0.95, 0.92, 0.88, 1.0), 0.10),
     }
     for name, (colour, rough) in wanted.items():
         mat = bpy.data.materials.get(name)
         if mat is None or not mat.use_nodes:
-            log(f"eye material {name} not found")
             continue
         bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
         if bsdf is None:
@@ -399,9 +533,7 @@ def tune_eye_materials():
         bsdf.inputs["Metallic"].default_value = 0.0
         for key in ("Specular IOR Level", "Specular"):
             if key in bsdf.inputs:
-                # The reference eye is a matte dark bead, not a glass marble;
-                # the 0.18 sheen read as a plastic catchlight at close range.
-                bsdf.inputs[key].default_value = 0.06 if name == "Eye_Black" else 0.18
+                bsdf.inputs[key].default_value = 0.55
         log(f"eye material {name}: roughness {rough}")
 
 
@@ -412,47 +544,52 @@ def main():
     lids = [o for o in bpy.data.objects if o.name.startswith("Eye_Lid")]
     log(f"body {body.name} tris={len(body.data.polygons)} eyes={[e.name for e in eyes]} lids={[l.name for l in lids]}")
 
-    # ---- AO folded into the albedo ---------------------------------------
+    # ---- Cycles AO folded cleanly into dilated albedo --------------------
     ao = bake_ao(body)
+    cover_1024_path = os.path.join(TEX, "ao_input_cover.npy")
+    if os.path.exists(cover_1024_path):
+        cov_1024 = np.load(cover_1024_path)
+        cov_512 = cov_1024.reshape(AO_RES, 2, AO_RES, 2).any(axis=(1, 3))
+        ao = dilate_2d(ao, cov_512, steps=8)
+
     alb, w, h = load_rgb(os.path.join(TEX, "bunny_albedo.png"))
-    # albedo PNG holds sRGB-encoded bytes; work in linear, then re-encode
     alb_lin = srgb_to_linear(alb)
-    ao = np.clip(ao, 0.42, 1.0)  # kill black splotches from sparse bake samples
-    ao_up = upsample(ao, w)[..., None]
-    albedo_ao = alb_lin * (1.0 - AO_STRENGTH + AO_STRENGTH * ao_up)
+    ao = np.clip(ao, 0.46, 1.0)
+    ao_up = bilinear_upsample_2x(ao)[..., None]
+    # Warm-tinted AO (real fur self-shadows warm sienna rather than cold black!)
+    ao_factor = (1.0 - AO_STRENGTH) + AO_STRENGTH * ao_up
+    ao_warm = np.concatenate(
+        [
+            np.power(ao_factor, 0.88),
+            np.power(ao_factor, 1.02),
+            np.power(ao_factor, 1.18),
+        ],
+        axis=-1,
+    )
+    albedo_ao = np.clip(alb_lin * ao_warm, 0.0, 1.0)
     save_rgb("bunny_albedo_ao.png", linear_to_srgb(albedo_ao))
 
-    # ---- shell texture ---------------------------------------------------
-    # The body keeps its RGB albedo (cheap to compress); the shells get the
-    # baked tint + strand alpha at 512. The alpha channel is what costs bytes,
-    # and the shell only needs it on the silhouette, so a 512 RGBA texture is
-    # enough and keeps the GLB inside the plan's 2.5 MB target.
+    # ---- Shell texture (regional warm tint, no dark soot multiplier!) ----
     mask_px, mw, mh = load_rgba(os.path.join(TEX, "bunny_fur_mask.png"))
-    # The fringe must read as under-fur, not a cream halo: darken the baked
-    # root->tip tint before it becomes the shell base colour.
+    mask_lin = srgb_to_linear(mask_px[..., :3]) * ao_warm
     save_rgba(
         "bunny_shell.png",
-        np.clip(box_downsample(mask_px[..., :3], 2) * 0.80, 0.0, 1.0),
+        box_downsample(linear_to_srgb(np.clip(mask_lin, 0.0, 1.0)), 2),
         box_downsample(mask_px[..., 3], 2),
     )
 
-    # ---- material --------------------------------------------------------
     mat = build_material()
     body.data.materials.clear()
     body.data.materials.append(mat)
 
-    # ---- skin to the existing armature ----------------------------------
     skin_info = skin(body, arm)
 
-    # ---- Stage 2: merged fur-shell stack --------------------------------
     shell_mat = build_shell_material()
     fur = make_shells(body, shell_mat)
 
-    # ---- actions ---------------------------------------------------------
     stashed = stash_actions(arm)
     tune_eye_materials()
 
-    # ---- export ----------------------------------------------------------
     bpy.ops.object.select_all(action="DESELECT")
     for ob in [body, fur, arm, *eyes, *lids]:
         ob.select_set(True)
@@ -483,7 +620,6 @@ def main():
         json.dump(report, fh, indent=2)
     log(f"report -> {REPORT}")
 
-    # keep the assembled scene for re-runs
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(REPO, "tools", "blender", "work", "stage1_assembled.blend"))
 
 

@@ -34,7 +34,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 // (2609c6e, 30fe3aa, f2b5971), the 2026-11-29 fix round changed the muzzle,
 // eyes and face bake, and round 4 (2026-11-29) replaces the nose/mouth meshes
 // with a fur muzzle + eye-lid hoods (same bones, clips and budgets).
-const PINNED_GLB_SHA256 = 'c1d33781d80bd7e9994f2c0508abf44503528ceca667c88c91f4061fc7673893';
+// Final visual pass (2026-11-29): upright Holland Lop posture, low cheeks,
+// glossy eyes + blink-synced brow hoods, soft Y muzzle, 3D LIC fur & 4-toed paws.
+const PINNED_GLB_SHA256 = '3c1e6be0b1bc2bf58e03ec2be81dcf759838746c0d83d62061e5b4cabb3921c3';
 
 // Rig/asset contract for the rebuilt GLB. The game binds bones by name, finds
 // the eyes by material and blinks by scaling Eye_L/Eye_R, and the fur shell
