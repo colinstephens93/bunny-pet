@@ -122,7 +122,19 @@ reference, round 1 then round 2, max 2 rounds.
 
 - **Round 1: FAIL (blocker).** Overall 48/100 (appeal 57, fur 28, ear life 42,
   room 64, UI 66). Report: `verification/visual-critic-stage1-round1.md`.
-- **Round 2: see `verification/visual-critic-stage1-round2.md`.**
+- **Round 2: FAIL (blocker).** Overall **61/100** (appeal 67, fur 50, ear life 62,
+  room 64, UI 66) — up from 48. Report: `verification/visual-critic-stage1-round2.md`.
+  Round-1 delta: **fixed** F4 (low wide loaf), F6 (ear swing), F8 (bow seated);
+  **improved** F1, F2, F3, F5, F7, F9, F10; **unchanged** F11, F12; nothing worse.
+
+**The gate did not reach PASS at minor, and both authorised rounds are spent.** The
+critic's remaining `blocker` is the silhouette: *"the fur blocker is the deferred
+shell, as expected; the coat interior genuinely moved."* A blocker that can only be
+cleared by the Stage 2 shell pass cannot be cleared inside a Stage 1 build, so this
+is an honest Stage 1 endpoint rather than a fix that was skipped. The critic also
+named two cheap Stage 1 wins that are still open and belong to the Stage 2 pass:
+a crisper baked nose/mouth, and rebaking the ear island's grain at the body's texel
+density (the ears still read as pebbled leather against the body's finer suede).
 
 Round 1's central judgement was that the coat was wrong *independently of the
 deferred shells*: a repeating 10â€“20 px chevron relief, no clumps, uniform scale
