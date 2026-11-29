@@ -45,13 +45,25 @@ function applyFurFinish(material: THREE.MeshStandardMaterial): void {
     shader.uniforms.uFurRimColor = { value: new THREE.Color(0xffd2a4) };
     shader.uniforms.uFurRimStrength = { value: 0.06 };
     shader.uniforms.uFurGrain = { value: 0.055 };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vFacePos;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vFacePos = position;`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 uniform vec3 uFurRimColor;
 uniform float uFurRimStrength;
-uniform float uFurGrain;`,
+uniform float uFurGrain;
+varying vec3 vFacePos;`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -61,6 +73,25 @@ float g2 = fract(sin(dot(floor(gl_FragCoord.xy * 0.5), vec2(39.346, 11.135))) * 
 float furGrain = mix(g1, g2, 0.35);
 gl_FragColor.rgb += uFurRimColor * furRim * uFurRimStrength;
 gl_FragColor.rgb *= 1.0 - uFurGrain * 0.5 + uFurGrain * furGrain;
+
+// The reference's muzzle is a soft inverted Y: nose, philtrum, mouth.
+// The baked albedo carries the coarse shading, but the muzzle UV island is
+// only a few texels wide, so the crease is drawn here in bind-pose space
+// where it stays crisp at every zoom and costs no extra texture or draw.
+float faceFront = smoothstep(0.12, 0.20, -vFacePos.z);
+float phx = vFacePos.x / 0.0032;
+float philtrum = exp(-(phx * phx))
+  * smoothstep(0.278, 0.287, vFacePos.y)
+  * (1.0 - smoothstep(0.299, 0.308, vFacePos.y));
+float mouthZ = 0.274 + 0.004 * clamp(abs(vFacePos.x) / 0.040, 0.0, 1.0);
+float mdy = (vFacePos.y - mouthZ) / 0.0042;
+float mouthShadow = exp(-(mdy * mdy))
+  * (1.0 - smoothstep(0.030, 0.044, abs(vFacePos.x)));
+float nhx = vFacePos.x / 0.030;
+float nhy = (vFacePos.y - 0.312) / 0.026;
+float noseHalo = exp(-(nhx * nhx + nhy * nhy));
+float yShade = clamp(0.42 * philtrum + 0.22 * mouthShadow + 0.10 * noseHalo, 0.0, 1.0) * faceFront;
+gl_FragColor.rgb *= 1.0 - yShade;
 #include <dithering_fragment>`,
       );
   };

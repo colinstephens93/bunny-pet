@@ -383,7 +383,7 @@ def tune_eye_materials():
     tell. Keep the contract materials (found by name) but make them matte and
     warm, and dim the catchlight to a faint moisture glint."""
     wanted = {
-        "Eye_Black": ((0.020, 0.017, 0.015, 1.0), 0.48),
+        "Eye_Black": ((0.020, 0.017, 0.015, 1.0), 0.62),
         "Eye_Highlight": ((0.070, 0.052, 0.038, 1.0), 0.55),
     }
     for name, (colour, rough) in wanted.items():
@@ -399,7 +399,9 @@ def tune_eye_materials():
         bsdf.inputs["Metallic"].default_value = 0.0
         for key in ("Specular IOR Level", "Specular"):
             if key in bsdf.inputs:
-                bsdf.inputs[key].default_value = 0.18
+                # The reference eye is a matte dark bead, not a glass marble;
+                # the 0.18 sheen read as a plastic catchlight at close range.
+                bsdf.inputs[key].default_value = 0.06 if name == "Eye_Black" else 0.18
         log(f"eye material {name}: roughness {rough}")
 
 

@@ -7,6 +7,10 @@ verification/critic-frames-*/
 
 tools/blender/work/
 .tools/patch.py
+.tmp-blender/
+acl-recovery/
+verification/debug/
+sandbox-probe.txt
 
 dist-local/
 __pycache__/

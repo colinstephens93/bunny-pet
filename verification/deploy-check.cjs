@@ -17,8 +17,8 @@ const chromium = loadChromium();
 const REPO = path.resolve(__dirname, '..');
 const LIVE = process.argv[2] || 'https://colinstephens93.github.io/bunny-pet/';
 const OUT = path.join(REPO, 'verification');
-// Route 2b Stage 2 hero asset (final build).
-const PINNED_GLB_SHA256 = '1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b';
+// Route 2b Stage 2 hero asset (2026-11-29 fix round: muzzle/eye face pass).
+const PINNED_GLB_SHA256 = '2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5';
 const checks = [];
 function check(name, ok, detail) {
   checks.push({ name, ok, detail });

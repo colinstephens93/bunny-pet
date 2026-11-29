@@ -252,25 +252,55 @@ def delete_body_remnants(objs):
     return [objs[n] for n in keep if n in objs]
 
 
-def build_sculpt():
-    parts = [build_loft("Body", BODY_RINGS, segments=56)]
+def shape_face(body):
+    """Push the muzzle pad, cheek mounds, chin and brow shelf out of the loft.
 
-    # Cheeks: two soft mounds below the eye line that make the shallow W
-    # around the nose. They sit lower and fuller than the v2 rebuild so the
-    # lower face has the reference's muzzle volume (critic F3).
-    for side, sx in (("L", -1), ("R", 1)):
-        parts.append(
-            build_ellipsoid(
-                f"Cheek_{side}",
-                (sx * 0.090, 0.165, 0.310),
-                (0.105, 0.080, 0.085),
-            )
-        )
-    # Muzzle pad, then the 3 mm nose bump (the reference has no pink nose ball).
-    parts.append(build_ellipsoid("Muzzle", (0.0, 0.205, 0.300), (0.088, 0.070, 0.060)))
-    # brow shelf: a soft fold over each eye so they sit in the face (critic F3)
-    for side, sx in (("L", -1), ("R", 1)):
-        parts.append(build_ellipsoid(f"Brow_{side}", (sx * 0.116, 0.200, 0.458), (0.066, 0.040, 0.026)))
+    Separate ellipsoids unioned into the head leave a visible crease at every
+    intersection (and the AO bake turns those creases into hard lines). A
+    smooth displacement of the head surface itself has no union seam, so the
+    same volume reads as one soft mass. The displacement is applied *before*
+    the voxel remesh, which then keeps only the broad shape.
+    """
+    import math as _m
+
+    def bell(dx, dz, rx, rz, power=2.0):
+        u = (dx / rx) ** 2 + (dz / rz) ** 2
+        return _m.exp(-(u ** (power * 0.5)))
+
+    for v in body.data.vertices:
+        x, y, z = v.co
+        # only the front half of the head, faded so the back cannot move
+        front = min(1.0, max(0.0, (y - 0.08) / 0.10))
+        if front <= 0.0:
+            continue
+        bump = 0.0
+        # two cheek mounds either side of the pad: the reference's W is carried
+        # by these being the fullest, widest part of the lower face, with the
+        # nose pad sitting slightly between them
+        for sx in (-1.0, 1.0):
+            bump += 0.026 * bell(x - sx * 0.100, z - 0.298, 0.085, 0.050, 3.0)
+        # muzzle pad under the nose: flatter and a touch less proud than the
+        # cheeks so the W reads instead of a single snout
+        bump += 0.016 * bell(x, z - 0.290, 0.065, 0.042, 3.0)
+        # lower-lip / chin shelf
+        bump += 0.008 * bell(x, z - 0.258, 0.045, 0.026, 3.0)
+        # brow: a shallow 3 mm shelf, not a horn
+        for sx in (-1.0, 1.0):
+            bump += 0.003 * bell(x - sx * 0.118, z - 0.458, 0.060, 0.022, 2.0)
+        v.co.y = y + bump * front
+
+
+def build_sculpt():
+    body = build_loft("Body", BODY_RINGS, segments=72)
+    # One subdivision level gives the Gaussian face displacement enough
+    # vertices to be smooth; the remesh/retopo replaces the topology anyway.
+    bpy.context.view_layer.objects.active = body
+    body.select_set(True)
+    sub = body.modifiers.new("FaceSub", "SUBSURF")
+    sub.levels = 1
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+    shape_face(body)
+    parts = [body]
 
     # Ears, hugging the head then flaring into the drape.
     for side, sx in (("L", -1), ("R", 1)):
@@ -481,13 +511,20 @@ def attach_to_head(ob, arm, desired_world):
     ob.matrix_basis = bone_parent_matrix(arm, "Head").inverted() @ desired_world
 
 
-def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.445, sink=0.0095,
-               eye_radii=(0.0068, 0.0260, 0.0125), hl_radii=(0.0042, 0.0042, 0.0042)):
+def place_eyes(body, eye_obs, highlights, arm, eye_x=0.118, eye_z=0.445, sink=0.0105,
+               eye_radii=(0.0112, 0.0390, 0.0162), hl_radii=(0.0042, 0.0042, 0.0042)):
     """Drop the v2 eyeballs onto the new face: ray-cast the surface, sink them
     so only a bead shows, and shape the vertical teardrop with node scale.
 
     The blink path scales node Y, so the rest scale here is just the eye's
     visual aspect; no clip is touched.
+
+    2026-11-29 fix round: the eyes were 1.9 % of bunny width (reference ≈3 %),
+    so the rest scale is now 1.65x wide and 1.30x tall (critic M2). The first
+    attempt used a uniform 1.5x and produced a 31x55 bead: the height overshot
+    the reference's almond because the socket shadow merged with the eye. This
+    aspect (visible ≈1.4:1, taller than wide) matches the reference and lands
+    at about 3 % of bunny width.
     """
     placed = {}
     for ob in eye_obs:

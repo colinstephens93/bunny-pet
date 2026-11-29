@@ -30,9 +30,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 // The hero asset is pinned by content hash. a754a1d replaced the v1 model with
 // the owner-approved v2 remodel (longer draped lop ears, rounded muzzle, new
-// mouth; same bones and clip names, 1,884 triangles). That commit supersedes
-// BUILD_SPEC §0's freeze for this asset only; the pin moves with it.
-const PINNED_GLB_SHA256 = '1f64f61a4cfe420c6122457d9ea59e0c69de84e846371ef03e7e1dc49cf72d5b';
+// mouth; same bones and clip names, 1,884 triangles). Stage 1/2 rebuilt it
+// (2609c6e, 30fe3aa, f2b5971) and the 2026-11-29 fix round changes the muzzle,
+// eyes and face bake only (same topology, bones, clips and budgets).
+const PINNED_GLB_SHA256 = '2d82d1ed87eae83a006e5cdda3cfb3197027c08614d61d4f80081b120fef11b5';
 
 // Rig/asset contract for the rebuilt GLB. The game binds bones by name, finds
 // the eyes by material and blinks by scaling Eye_L/Eye_R, and the fur shell
