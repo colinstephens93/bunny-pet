@@ -732,21 +732,151 @@ html.verify #overlay {
   }
 
   .panel {
-    left: calc(12px + env(safe-area-inset-left, 0px));
-    right: calc(12px + env(safe-area-inset-right, 0px));
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
     width: auto;
-    max-height: 58vh;
+    max-height: 30vh;
+    padding: 10px 12px 10px;
+    border-radius: 18px;
+  }
+
+  .panel-head h2 {
+    font-size: 14.5px;
+  }
+
+  .panel-close {
+    width: 28px;
+    height: 28px;
+    margin: -2px -2px 0 0;
+    font-size: 20px;
+  }
+
+  .panel-copy {
+    display: none;
+  }
+
+  .food-row {
+    margin-top: 8px;
+    gap: 6px;
+  }
+
+  .food-btn {
+    min-height: 70px;
+    padding: 6px 4px 5px;
+    gap: 2px;
+    border-radius: 12px;
+  }
+
+  .food-art {
+    width: 34px;
+    height: 34px;
+  }
+
+  .food-art svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .food-name {
+    font-size: 11.5px;
+  }
+
+  .food-cd {
+    min-height: 11px;
+    font-size: 9.5px;
+  }
+
+  .toggle-row {
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 6px 10px 6px 8px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .toggle-art {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .toggle-art svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .toggle-copy b {
+    font-size: 13px;
+  }
+
+  .toggle-copy small {
+    display: none;
+  }
+
+  .moments-list {
+    margin-top: 6px;
+    gap: 4px;
+  }
+
+  .moments-list li {
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 12.5px;
+  }
+
+  .moments-empty {
+    margin-top: 6px;
+    font-size: 12px;
   }
 
   #menu-cluster {
-    right: calc(14px + env(safe-area-inset-right, 0px));
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  #menu-actions,
+  #menu-toggle {
+    pointer-events: auto;
+  }
+
+  #menu-actions {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 0;
+  }
+
+  .menu-action {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 11px 0 9px;
+    gap: 5px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .menu-action svg {
+    width: 16px;
+    height: 16px;
   }
 
   #menu-toggle {
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
+    flex: none;
+  }
+
+  #menu-toggle .paw {
+    width: 22px;
+    height: 22px;
   }
 }
 
