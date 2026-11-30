@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-30T02:30:48.051Z",
-  "base": "http://127.0.0.1:5201/?verify=1",
+  "generatedAt": "2026-11-30T11:47:32.719Z",
+  "base": "http://127.0.0.1:5205/?verify=1",
   "environment": {
     "machine": "LAPTOP-AJ19TD1U",
     "os": "Windows_NT 10.0.26200",
@@ -22,8 +22,8 @@
     "maxBytes": 2621440
   },
   "fringe": {
-    "generatedAt": "2026-11-30T02:30:48.050Z",
-    "base": "http://127.0.0.1:5201/?verify=1",
+    "generatedAt": "2026-11-30T11:47:32.718Z",
+    "base": "http://127.0.0.1:5205/?verify=1",
     "threshold": 3,
     "background": "#FF00FF",
     "foregroundDistance": 12,
@@ -54,12 +54,12 @@
         "samples": 1568,
         "leftSamples": 784,
         "rightSamples": 784,
-        "meanCoverage": 0.463552,
-        "foregroundPixels": 474677,
+        "meanCoverage": 0.463193,
+        "foregroundPixels": 474310,
         "bbox": {
           "x": 231,
           "y": 13,
-          "w": 861,
+          "w": 863,
           "h": 787
         },
         "gated": true,
@@ -90,13 +90,13 @@
         "samples": 2356,
         "leftSamples": 1178,
         "rightSamples": 1178,
-        "meanCoverage": 0.594886,
-        "foregroundPixels": 783251,
+        "meanCoverage": 0.594829,
+        "foregroundPixels": 783176,
         "bbox": {
           "x": 0,
           "y": 324,
           "w": 780,
-          "h": 1182
+          "h": 1181
         },
         "gated": false,
         "pass": true,
@@ -414,7 +414,7 @@
           {
             "name": "Idle",
             "weight": 0.417,
-            "time": 0.113
+            "time": 0.155
           },
           {
             "name": "Melt",
@@ -430,19 +430,19 @@
       "detail": {
         "tips": [
           [
-            0.2257,
-            0.3767,
-            0.0616
+            0.2269,
+            0.3775,
+            0.0643
           ],
           [
-            -0.2527,
-            0.3849,
-            0.0737
+            -0.2538,
+            0.3862,
+            0.0766
           ]
         ],
         "cushionTop": 0.18,
         "cushionSource": "debug().cushion.boxMax[1]",
-        "contentment": 88,
+        "contentment": 89.3,
         "meltActive": true,
         "rule": "tip_y > cushionTop - 0.005"
       }
@@ -454,7 +454,7 @@
         {
           "name": "Idle",
           "weight": 1,
-          "time": 2.113
+          "time": 2.172
         }
       ]
     },
@@ -531,7 +531,7 @@
             {
               "name": "Hop",
               "weight": 0.444,
-              "time": 0.667
+              "time": 0.65
             },
             {
               "name": "Munch",
@@ -548,7 +548,7 @@
             {
               "name": "Munch",
               "weight": 1,
-              "time": 0.25
+              "time": 0.217
             }
           ]
         },
@@ -616,12 +616,12 @@
     {
       "name": "Heart particles appear at high contentment",
       "ok": true,
-      "detail": 2
+      "detail": 3
     },
     {
       "name": "Heart particles <= 12 alive",
       "ok": true,
-      "detail": 2
+      "detail": 3
     },
     {
       "name": "Draw calls <= 24 with accessories + hearts",
@@ -649,8 +649,8 @@
             0
           ],
           "radius": 1.34,
-          "theta": -0.5490111386368942,
-          "phi": 1.1703068500468046
+          "theta": -0.5491763529133339,
+          "phi": 1.1702555847930627
         }
       }
     },
@@ -670,15 +670,15 @@
       "ok": true,
       "detail": {
         "before": 1.34,
-        "after": 0.9829723018619252
+        "after": 0.9829699743828337
       }
     },
     {
       "name": "Double-tap the bunny triggers a Hop moment",
       "ok": true,
       "detail": {
-        "before": 1,
-        "after": 2
+        "before": 2,
+        "after": 3
       }
     },
     {
@@ -693,7 +693,7 @@
           "Sneeze": 1,
           "HeadTilt": 1,
           "Groom": 1,
-          "Hop": 2
+          "Hop": 3
         }
       }
     },
@@ -701,10 +701,10 @@
       "name": "Avg frame <= 16.7 ms at 1280x800 DPR1",
       "ok": true,
       "detail": {
-        "avg": 16.65,
+        "avg": 16.63,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 17.2,
+        "max": 17.1,
         "frames": 361
       }
     },
@@ -759,10 +759,10 @@
       "name": "Avg frame <= 16.7 ms at 390x844 DPR2",
       "ok": true,
       "detail": {
-        "avg": 16.65,
+        "avg": 16.63,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 16.9,
+        "max": 17.2,
         "frames": 361
       }
     },
@@ -782,11 +782,11 @@
           "p95": 4,
           "median": 0,
           "samples": 1568,
-          "meanCoverage": 0.463552,
+          "meanCoverage": 0.463193,
           "bbox": {
             "x": 231,
             "y": 13,
-            "w": 861,
+            "w": 863,
             "h": 787
           },
           "pixelSource": "createImageBitmap+OffscreenCanvas",
@@ -801,12 +801,12 @@
           "p95": 5,
           "median": 0,
           "samples": 2356,
-          "meanCoverage": 0.594886,
+          "meanCoverage": 0.594829,
           "bbox": {
             "x": 0,
             "y": 324,
             "w": 780,
-            "h": 1182
+            "h": 1181
           },
           "pixelSource": "createImageBitmap+OffscreenCanvas",
           "backgroundSampled": [
@@ -973,7 +973,7 @@
         {
           "name": "Idle",
           "weight": 1,
-          "time": 0.963
+          "time": 0.972
         }
       ]
     },
@@ -1078,7 +1078,7 @@
         {
           "name": "Idle",
           "weight": 0.417,
-          "time": 0.113
+          "time": 0.155
         },
         {
           "name": "Melt",
@@ -1090,19 +1090,19 @@
     "earTips": {
       "tips": [
         [
-          0.2257,
-          0.3767,
-          0.0616
+          0.2269,
+          0.3775,
+          0.0643
         ],
         [
-          -0.2527,
-          0.3849,
-          0.0737
+          -0.2538,
+          0.3862,
+          0.0766
         ]
       ],
       "cushionTop": 0.18,
       "cushionSource": "debug().cushion.boxMax[1]",
-      "contentment": 88,
+      "contentment": 89.3,
       "meltActive": true,
       "tolerance": 0.005,
       "pass": true
@@ -1185,7 +1185,7 @@
             {
               "name": "Hop",
               "weight": 0.444,
-              "time": 0.667
+              "time": 0.65
             },
             {
               "name": "Munch",
@@ -1202,7 +1202,7 @@
             {
               "name": "Munch",
               "weight": 1,
-              "time": 0.25
+              "time": 0.217
             }
           ]
         },
@@ -1242,12 +1242,12 @@
       "hat": true
     },
     "hearts": {
-      "alive": 2,
+      "alive": 3,
       "calls": 22
     },
     "persistence": {
       "dress": "{\"bow\":true,\"hat\":true}",
-      "moments": "{\"Sneeze\":1,\"HeadTilt\":1,\"Groom\":1,\"Hop\":2}",
+      "moments": "{\"Sneeze\":1,\"HeadTilt\":1,\"Groom\":1,\"Hop\":3}",
       "accessories": {
         "bow": true,
         "hat": true
@@ -1255,17 +1255,17 @@
     },
     "fps": {
       "desktop": {
-        "avg": 16.65,
+        "avg": 16.63,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 17.2,
+        "max": 17.1,
         "frames": 361
       },
       "phone": {
-        "avg": 16.65,
+        "avg": 16.63,
         "p95": 16.8,
         "p99": 16.9,
-        "max": 16.9,
+        "max": 17.2,
         "frames": 361
       }
     },
@@ -1274,8 +1274,8 @@
         "ready": true,
         "started": true,
         "paused": false,
-        "time": 0.92,
-        "contentment": 0,
+        "time": 0.922,
+        "contentment": 25,
         "meltActive": false,
         "meltCharge": 0,
         "eyesClosedWeight": 0,
@@ -1286,7 +1286,7 @@
           {
             "name": "Idle",
             "weight": 1,
-            "time": 0.92
+            "time": 0.922
           }
         ],
         "reaction": null,
@@ -1346,8 +1346,8 @@
       "overlay": "none"
     },
     "fringe": {
-      "generatedAt": "2026-11-30T02:30:48.050Z",
-      "base": "http://127.0.0.1:5201/?verify=1",
+      "generatedAt": "2026-11-30T11:47:32.718Z",
+      "base": "http://127.0.0.1:5205/?verify=1",
       "threshold": 3,
       "background": "#FF00FF",
       "foregroundDistance": 12,
@@ -1378,12 +1378,12 @@
           "samples": 1568,
           "leftSamples": 784,
           "rightSamples": 784,
-          "meanCoverage": 0.463552,
-          "foregroundPixels": 474677,
+          "meanCoverage": 0.463193,
+          "foregroundPixels": 474310,
           "bbox": {
             "x": 231,
             "y": 13,
-            "w": 861,
+            "w": 863,
             "h": 787
           },
           "gated": true,
@@ -1414,13 +1414,13 @@
           "samples": 2356,
           "leftSamples": 1178,
           "rightSamples": 1178,
-          "meanCoverage": 0.594886,
-          "foregroundPixels": 783251,
+          "meanCoverage": 0.594829,
+          "foregroundPixels": 783176,
           "bbox": {
             "x": 0,
             "y": 324,
             "w": 780,
-            "h": 1182
+            "h": 1181
           },
           "gated": false,
           "pass": true,

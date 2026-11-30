@@ -26,7 +26,8 @@ const MOMENT_LABEL: Record<MomentName, string> = {
 const FOODS: FoodType[] = ['carrot', 'hay', 'strawberry'];
 const FEED_COOLDOWN = 6;
 const CONTENT_RISE = 6.4;
-const CONTENT_DECAY = 1.5;
+const CONTENT_REST = 25;
+const CONTENT_DECAY = 0.25;
 const MELT_THRESHOLD = 75;
 const MELT_HOLD = 2;
 const STORAGE_MOMENTS = 'bunnyMelt.moments.v1';
@@ -196,7 +197,7 @@ class Game {
   private ready = false;
   private started = false;
   private paused = false;
-  private contentment = 0;
+  private contentment = CONTENT_REST;
   private displayedContentment = -1;
   private meltActive = false;
   private meltCharge = 0;
@@ -712,9 +713,8 @@ class Game {
     this.time.value += dt;
 
     const petting = this.isPetting();
-    if (!petting) {
-      const decay = CONTENT_DECAY * (this.contentment > 60 ? 0.5 : 1);
-      this.contentment = Math.max(0, this.contentment - decay * dt);
+    if (!petting && this.contentment > CONTENT_REST) {
+      this.contentment = Math.max(CONTENT_REST, this.contentment - CONTENT_DECAY * dt);
     }
 
     this.updateEyes(dt);
