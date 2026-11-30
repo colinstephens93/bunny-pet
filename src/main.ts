@@ -30,6 +30,11 @@ const CONTENT_REST = 25;
 const CONTENT_DECAY = 0.25;
 const MELT_THRESHOLD = 75;
 const MELT_HOLD = 2;
+const IDLE_REACTION_MIN = 8;
+const IDLE_REACTION_MAX = 15;
+const PET_REACTION_MIN = 8;
+const PET_REACTION_MAX = 12;
+const MIN_REACTION_GAP = 5;
 const STORAGE_MOMENTS = 'bunnyMelt.moments.v1';
 const STORAGE_DRESS = 'bunnyMelt.dress.v1';
 
@@ -212,7 +217,11 @@ class Game {
   private squishTarget = 0;
   private lastStrokeAt = -100;
   private stroke: StrokeState | null = null;
-  private nextReactionAt = 0;
+  private idleReactionElapsed = 0;
+  private idleReactionTarget = IDLE_REACTION_MIN + Math.random() * (IDLE_REACTION_MAX - IDLE_REACTION_MIN);
+  private petReactionElapsed = 0;
+  private petReactionTarget = PET_REACTION_MIN + Math.random() * (PET_REACTION_MAX - PET_REACTION_MIN);
+  private lastReactionEndedAt = -MIN_REACTION_GAP;
 
   private moments: Record<string, number> = {};
   private dress = { bow: false, hat: false };
@@ -268,7 +277,7 @@ class Game {
     this.ui = new UI({
       start: () => {
         this.started = true;
-        this.nextReactionAt = this.time.value + 20 + Math.random() * 25;
+        this.resetReactionTimers();
       },
       foodDragStart: (type, x, y) => this.foodDragStart(type, x, y),
       foodDragMove: (x, y) => this.foodDragMove(x, y),
@@ -338,7 +347,7 @@ class Game {
       this.started = true;
       this.ui.showHud();
       this.ui.hideOverlay();
-      this.nextReactionAt = this.time.value + 20 + Math.random() * 25;
+      this.resetReactionTimers();
     } else {
       this.ui.showStart();
     }
@@ -596,7 +605,9 @@ class Game {
       burstCooldown: 0,
     };
     this.lastStrokeAt = this.time.value;
-    if (idleFor > 12 && Math.random() < 0.25) this.playMoment('HeadTilt');
+    if (idleFor > 12 && Math.random() < 0.25 && this.canTriggerAutoReaction()) {
+      this.playMoment('HeadTilt');
+    }
   }
 
   private extendStroke(x: number, y: number, local: THREE.Vector3): void {
@@ -662,7 +673,7 @@ class Game {
         if (speed > 1500 && this.stroke.burst > 650 && this.time.value > this.burstHopCooldown) {
           this.stroke.burst = 0;
           this.burstHopCooldown = this.time.value + 3;
-          if (Math.random() < 0.1 && !this.bunny?.reaction) this.playMoment('Hop');
+          if (Math.random() < 0.1 && this.canTriggerAutoReaction()) this.playMoment('Hop');
         }
       }
     }
@@ -769,10 +780,23 @@ class Game {
       this.bunny.exitMelt(1.5);
     }
 
-    if (this.started && !this.meltActive && !this.bunny.reaction) {
-      if (this.time.value >= this.nextReactionAt) {
-        if (!petting && this.contentment < MELT_THRESHOLD) this.playScheduledMoment();
-        this.nextReactionAt = this.time.value + 20 + Math.random() * 25;
+    if (this.meltActive || this.feeding || this.foodDrag || this.bunny.reaction) {
+      this.lastReactionEndedAt = this.time.value;
+      if (this.meltActive) {
+        this.idleReactionElapsed = 0;
+        this.petReactionElapsed = 0;
+      }
+    } else if (this.started && this.contentment < MELT_THRESHOLD) {
+      if (petting) {
+        this.petReactionElapsed += dt;
+        if (this.petReactionElapsed >= this.petReactionTarget && this.canTriggerAutoReaction()) {
+          this.playScheduledMoment();
+        }
+      } else {
+        this.idleReactionElapsed += dt;
+        if (this.idleReactionElapsed >= this.idleReactionTarget && this.canTriggerAutoReaction()) {
+          this.playScheduledMoment();
+        }
       }
     }
 
@@ -836,6 +860,34 @@ class Game {
     }
   }
 
+  private rollIdleReactionDelay(): number {
+    return IDLE_REACTION_MIN + Math.random() * (IDLE_REACTION_MAX - IDLE_REACTION_MIN);
+  }
+
+  private rollPetReactionDelay(): number {
+    return PET_REACTION_MIN + Math.random() * (PET_REACTION_MAX - PET_REACTION_MIN);
+  }
+
+  private resetReactionTimers(): void {
+    this.idleReactionElapsed = 0;
+    this.idleReactionTarget = this.rollIdleReactionDelay();
+    this.petReactionElapsed = 0;
+    this.petReactionTarget = this.rollPetReactionDelay();
+  }
+
+  private canTriggerAutoReaction(): boolean {
+    return (
+      this.started &&
+      Boolean(this.bunny) &&
+      !this.meltActive &&
+      !this.feeding &&
+      !this.foodDrag &&
+      !this.bunny!.reaction &&
+      this.contentment < MELT_THRESHOLD &&
+      this.time.value - this.lastReactionEndedAt >= MIN_REACTION_GAP
+    );
+  }
+
   private playScheduledMoment(): void {
     const roll = Math.random();
     let acc = 0;
@@ -856,6 +908,8 @@ class Game {
     }
     const ok = this.bunny.playReaction(name, name === 'Sneeze' ? 0.16 : 0.2);
     if (!ok) return false;
+    this.lastReactionEndedAt = this.time.value;
+    this.resetReactionTimers();
     const moment = name as MomentName;
     const first = !this.moments[moment];
     this.moments[moment] = (this.moments[moment] ?? 0) + 1;
