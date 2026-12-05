@@ -27,13 +27,13 @@ RES_MASK = 1024
 # Calibrated directly against Reference B (GameRush lop bunny):
 # Warm, velvety russet-ginger orange-brown coat (rich warmth without neon blotches),
 # distinctly lighter warm cream-apricot chest/belly & paws, and soft inner-ear blush.
-COLOUR_MEDIAN = (0xA6, 0x5B, 0x27)      # warm ginger-sienna core
-COLOUR_DARK = (0x7E, 0x3F, 0x18)        # toasted sienna fur root
-COLOUR_LIT = (0xBF, 0x73, 0x39)         # golden-ginger combed tip
-COLOUR_CHEST = (0xDC, 0xA8, 0x78)       # lighter warm cream-apricot chest & belly
-COLOUR_PAW = (0xE3, 0xB4, 0x86)         # warm buff-cream front paws & toes
-COLOUR_BLUSH = (0xDC, 0x82, 0x6C)       # soft rosy-peach inner-ear blush
-COLOUR_UNDER_EAR = (0x7B, 0x3F, 0x1A)   # warm umber ear-fold shadow
+COLOUR_MEDIAN = (0xEE, 0xEB, 0xE6)      # warm ginger-sienna core
+COLOUR_DARK = (0xC9, 0xC4, 0xBD)        # toasted sienna fur root
+COLOUR_LIT = (0xFA, 0xF8, 0xF4)         # golden-ginger combed tip
+COLOUR_CHEST = (0xF4, 0xF1, 0xEC)       # lighter warm cream-apricot chest & belly
+COLOUR_PAW = (0xF2, 0xEF, 0xEA)         # warm buff-cream front paws & toes
+COLOUR_BLUSH = (0xF2, 0xB8, 0xC0)       # soft rosy-peach inner-ear blush
+COLOUR_UNDER_EAR = (0xD9, 0xC9, 0xC3)   # warm umber ear-fold shadow
 
 
 def log(msg):
@@ -288,7 +288,7 @@ def main():
         0.0,
         1.0,
     )[..., None]
-    rufous_tint = srgb_to_linear((0xB6, 0x5E, 0x24))[None, None, :]
+    rufous_tint = srgb_to_linear((0xEE, 0xEB, 0xE6))[None, None, :]
     albedo = albedo * (1.0 - 0.22 * rufous_zone) + rufous_tint * (0.22 * rufous_zone) * (0.76 + 0.48 * coat_mix)
 
     # Distinctly lighter warm cream-apricot chest & belly bib (Priority 3: clearly visible at distance!)
@@ -364,7 +364,7 @@ def main():
         top = np.clip((pz - 0.458) / 0.024, 0.0, 1.0)[..., None]
         albedo *= (1.0 - (0.20 + 0.12 * top) * rim)
 
-    albedo = np.clip(albedo * np.array([1.10, 1.04, 0.98]), 0.0, 1.0)
+    albedo = np.clip(albedo * np.array([1.0, 1.0, 1.0]), 0.0, 1.0)
 
     # ---- Normal map from smooth 3D LIC height field ----------------------
     h_fur = 0.46 * fine_s + 0.36 * mid_t + 0.18 * macro_l + 0.08 * guard

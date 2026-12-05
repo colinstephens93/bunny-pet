@@ -63,19 +63,16 @@ BODY_RINGS = [
 # and tapering over 4 smooth stations into a plush rounded paddle tip.
 EAR_PATH = [
     # (x,     y,      z,     half_w, half_t, twist_deg)
-    # Anatomical rabbit ear placement: rooted behind the brow (-Y) so from the front
-    # camera the wide drape sits seamlessly behind the eye/cheek contour with ZERO
-    # background gap, while keeping >2.5 cm 3D clearance in Y from the forward cheeks!
-    (0.050, -0.006, 0.592, 0.068, 0.029,  0.0),
-    (0.110, -0.016, 0.572, 0.088, 0.032,  8.0),
-    (0.156, -0.024, 0.514, 0.102, 0.032, 18.0),
-    (0.192, -0.022, 0.432, 0.108, 0.032, 26.0),
-    (0.226, -0.010, 0.344, 0.106, 0.030, 30.0),
-    (0.252,  0.008, 0.260, 0.098, 0.028, 32.0),
-    (0.266,  0.022, 0.198, 0.084, 0.024, 32.0),
-    (0.270,  0.032, 0.158, 0.062, 0.019, 32.0),
-    (0.268,  0.038, 0.134, 0.038, 0.013, 32.0),
-    (0.264,  0.042, 0.120, 0.018, 0.008, 32.0),
+    # Upright, long bunny ears rising from the crown (white-upright variant).
+    # Rooted inside the crown dome so there is no gap, then tapering to rounded tips.
+    (0.060, -0.010, 0.560, 0.050, 0.024,  0.0),
+    (0.066, -0.014, 0.620, 0.052, 0.024,  2.0),
+    (0.072, -0.018, 0.690, 0.050, 0.023,  4.0),
+    (0.078, -0.020, 0.760, 0.047, 0.022,  6.0),
+    (0.084, -0.021, 0.820, 0.042, 0.020,  8.0),
+    (0.088, -0.021, 0.870, 0.034, 0.016, 10.0),
+    (0.090, -0.020, 0.900, 0.020, 0.010, 10.0),
+    (0.091, -0.020, 0.915, 0.010, 0.006, 10.0),
 ]
 
 
@@ -578,10 +575,11 @@ def remesh_and_retopo(body, voxel=0.0042, smooth_iters=2, target_tris=TARGET_TRI
     return body
 
 
-def ground_and_normalise(body):
+def ground_and_normalise(body, ref_hi=None):
     mesh = body.data
     zs = [v.co.z for v in mesh.vertices]
-    lo, hi = min(zs), max(zs)
+    lo = min(zs)
+    hi = ref_hi if ref_hi is not None else max(zs)
     scale = HEIGHT / (hi - lo)
     for v in mesh.vertices:
         z_new = (v.co.z - lo) * scale
@@ -594,6 +592,25 @@ def ground_and_normalise(body):
     zs = [v.co.z for v in mesh.vertices]
     log(f"normalised: z {min(zs):.4f}..{max(zs):.4f}  height {max(zs)-min(zs):.4f}")
     return body
+
+
+def retarget_ear_bones(arm, path, scale):
+    """Move the Ear_* bone chains onto the upright ear centreline so the rig matches the mesh.
+    Chain: base P0->P3, mid P3->P5, tip P5->P7 (indices into EAR_PATH). Left ear is -X."""
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for side, sign in (("L", -1.0), ("R", 1.0)):
+        pts = [Vector((sign * x * scale, y * scale, z * scale)) for (x, y, z, *_r) in path]
+        chain = (("Ear_", 0, 3), ("Ear_Mid_", 3, 5), ("Ear_Tip_", 5, 7))
+        for prefix, i0, i1 in chain:
+            bone = eb[f"{prefix}{side}"]
+            bone.head = pts[i0]
+            bone.tail = pts[i1]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    log(f"retargeted ear bones to upright path (scale {scale:.4f})")
 
 
 def measure_silhouette(body):
@@ -883,6 +900,8 @@ def main():
     body, ear_meshes = build_sculpt()
     ear_tris = sum(len(e.data.polygons) for e in ear_meshes)
     body = remesh_and_retopo(body, target_tris=TARGET_TRIS - ear_tris)
+    body_zs = [v.co.z for v in body.data.vertices]
+    ref_lo, ref_hi = min(body_zs), max(body_zs)
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
     for e in ear_meshes:
@@ -893,7 +912,8 @@ def main():
     body.name = "BunnyBody"
     bpy.ops.object.shade_smooth()
     log(f"joined BunnyBody + ears -> exact {len(body.data.polygons)} tris")
-    body = ground_and_normalise(body)
+    body = ground_and_normalise(body, ref_hi=ref_hi)
+    retarget_ear_bones(arm, EAR_PATH, HEIGHT / (ref_hi - ref_lo))
     measure_silhouette(body)
 
     eyes = [objs[n] for n in ("Eye_L", "Eye_R") if n in objs]
