@@ -7,6 +7,7 @@ Run:
 import json
 import math
 import os
+import struct
 
 import bpy
 import numpy as np
@@ -537,6 +538,29 @@ def tune_eye_materials():
         log(f"eye material {name}: roughness {rough}")
 
 
+def strip_clip_suffix(path, suffix="_BunnyArmature"):
+    """Blender 4.2's glTF exporter appends the armature name to NLA clip names.
+    The game looks clips up by their contract names, so strip the suffix after export."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    magic, version, _length = struct.unpack("<4sII", data[:12])
+    json_len, json_type = struct.unpack("<II", data[12:20])
+    doc = json.loads(data[20:20 + json_len].decode("utf-8"))
+    renamed = 0
+    for anim in doc.get("animations", []):
+        if anim.get("name", "").endswith(suffix):
+            anim["name"] = anim["name"][: -len(suffix)]
+            renamed += 1
+    body = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    body += b" " * ((-len(body)) % 4)
+    rest = data[20 + json_len:]
+    out = struct.pack("<4sII", magic, version, 12 + 8 + len(body) + len(rest))
+    out += struct.pack("<II", len(body), json_type) + body + rest
+    with open(path, "wb") as fh:
+        fh.write(out)
+    log(f"renamed {renamed} clips in {os.path.basename(path)}")
+
+
 def main():
     body = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("BunnyBody"))
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
@@ -595,6 +619,7 @@ def main():
         ob.select_set(True)
     bpy.context.view_layer.objects.active = arm
     export(OUT_GLB)
+    strip_clip_suffix(OUT_GLB)
 
     total_tris = 0
     for ob in [body, fur, *eyes, *lids]:
